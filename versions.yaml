@@ -11,7 +11,7 @@
 # checked by the go command) or source_sha256 (the GitHub archive of the
 # commit, for a source fetched by commit with git).
 
-interop_version: "0.12.3"
+interop_version: "0.12.4"
 contract_version: "1.5"        # docs/CONTAINER_CONTRACT.md; documents carry schemaVersion "1.0", the compatible line
 fixture_schema: "1.0"          # fixtures/schema/dnp3-fixture.schema.json
 
