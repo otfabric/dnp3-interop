@@ -29,6 +29,27 @@ manual workflow and no releases (`own/go-dnp3/README.md`).
 
 ---
 
+## v0.12.4
+
+**Date:** 2026-11-30
+**Previous release:** v0.12.3
+
+Container contract 1.5 and fixture format 1.0 are unchanged, and so are the upstream pins and base images of every published image (opendnp3, dscsystems, dnp3py, cbsigma, nfmdnp3). The images are rebuilt from the same inputs: a consumer pinned to v0.12.3 has no reason to move.
+
+### Changed
+
+- **own/go-dnp3** builds on go-dnp3 v1.17.0 (from v1.16.0). This is the committed module that the Go tests and govulncheck of `make ci` use.
+  - go-dnp3 v1.17.0 adds an optional authorizer, security events and a function code allow-list; the adapter sets none of them.
+  - It also recovers from `runtime.Goexit` in a callback; the adapter's callbacks do not call it.
+  - The adapter's behaviour on the wire is unchanged.
+  - The `dnp3-interop-otfabric` image is still built from the latest go-dnp3 release by its own workflow, outside this release (own/go-dnp3/README.md).
+
+### Docs
+
+- SECURITY.md: v0.12.4 is the supported release.
+
+---
+
 ## v0.12.3
 
 **Date:** 2026-11-20
