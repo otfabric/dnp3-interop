@@ -84,10 +84,12 @@ what the capabilities list:
   did not change (IEEE 1815-2012 11.9.5.2), and the library has no setting for
   it; `--frozen-event-policy on-change` is a usage error.
 
-Where the library hands an application nothing, the adapter derives the event
-from the library's metrics callbacks (`dnp3.Metrics`): `link-status`,
-`broadcast`, `auth` and `auth-error`, and the connection events of a dialling
-outstation. The `broadcast` event matches a fragment to the frames that carried
+The `auth` event is the library's security event for a critical request
+whose authentication verified (`server.WithSecurityEvents`,
+`EventAuthentication`). Where the library hands an application nothing, the
+adapter derives the event from the library's metrics callbacks
+(`dnp3.Metrics`): `link-status`, `broadcast` and `auth-error`, and the
+connection events of a dialling outstation. The `broadcast` event matches a fragment to the frames that carried
 it by sequence number and function code, since a fragment's metrics do not say
 its destination address.
 
