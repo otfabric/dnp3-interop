@@ -121,7 +121,11 @@ less than one operation:
   `client.Operate` sends both in one turn; the status is read from the echo.
 - A refused control is reported `rejected` from the IIN of the response, which
   `client.Operate` does not return: the adapter takes it from the metrics of
-  the response.
+  the response. Since go-dnp3 v1.22.0 the metrics are called on a goroutine
+  of their own, possibly after the request returned: the adapter waits for
+  the end of each control request it sent (`OnRequestDone`, which the library
+  hands over before the request returns, after the request's responses), so
+  an automatic WRITE of the restart bit after it changes nothing.
 - `read` of an attribute set reads the set with a range header, since
   `ReadAttributeSet` returns a map, without the order of the objects.
 - Variations without flags (g1v1, g10v1, g20v5, ...) are reported with flags
