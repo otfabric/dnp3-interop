@@ -468,9 +468,9 @@ broadcast addresses are refused as a destination; the CROB trip and close
 codes are swapped; and several object sizes are wrong, with no decoders for
 some event objects. The adapter works around none of them in the library: it
 declares what cannot work false and the rest are known bugs. The fixes of
-#5 to #10 are merged upstream after 1.0.1 and not released yet: the rows of
-#5, #6 and #9 in `tests/known-bugs.tsv` cite the fix commits and stay until a
-release that carries them is pinned.
+#1, #3 and #5 to #10 are merged upstream after 1.0.1 and not released yet:
+the rows of #1, #3, #5, #6 and #9 in `tests/known-bugs.tsv` cite the fix
+commits and stay until a release that carries them is pinned.
 
 ### opendnp3's master cannot synchronize time on request
 
