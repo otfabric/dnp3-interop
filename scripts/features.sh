@@ -1416,6 +1416,9 @@ suite() {
                 check "${pair}: [broadcast] IIN1.0 in the next response" "true" \
                     "$(jq -r '.iin | index("BROADCAST") != null' <<<"${doc}" 2>/dev/null)"
                 if has "${server}" broadcastEventServer; then
+                    # A server may report it after its answers (go-dnp3
+                    # v1.22.0 delivers its metrics on a goroutine of their own).
+                    wait_log "${name}" '.event == "broadcast" and .function == 6'
                     at_pair "broadcast.servers-event" "${pair}"
                     check "${pair}: [broadcast] the server's event" "true" \
                         "$(docker logs "${name}" 2>/dev/null | jq -s 'any(.[]; .event == "broadcast" and .function == 6)')"
@@ -1462,6 +1465,7 @@ suite() {
                     at_pair "link.keep-alives-on-an-idle-link" "${pair}"
                     check "${pair}: [link] keep-alives on an idle link" "ok=true error=-" "$(outcome "${doc}")"
                     if has "${server}" linkStatusEventServer; then
+                        wait_log "${name}" '.event == "link-status"' 2
                         at_pair "link.server-sees-them" "${pair}"
                         check "${pair}: [link] the server sees them" "true" \
                             "$(docker logs "${name}" 2>/dev/null | jq -s '[.[] | select(.event == "link-status")] | length >= 2')"
