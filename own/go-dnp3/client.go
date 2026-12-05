@@ -118,59 +118,83 @@ func measurement(m client.Measurement, unsolicited bool) object {
 // also counts the unsolicited fragments, repeats included: the library hands
 // a repeat's events to the handler only once.
 //
-// The library calls it on a goroutine of its own, in order, and possibly
-// after the request returned (go-dnp3 v1.22.0): it reports each request's
-// responses before the request's end (OnRequestDone), which it hands over
-// before the request returns. waitControls waits for the ends of the
-// control requests sent; the unsolicited count is read after Client.Close,
-// which delivers what waits.
+// The library calls it on a goroutine of its own, possibly after the
+// request returned (go-dnp3 v1.22.0). A request's sent fragment
+// (OnFragmentSent) comes before its end (OnRequestDone), which the library
+// hands over before the request returns. The received fragments come in the
+// order they were received, but not in a fixed order relative to those two:
+// a response can be reported after the end of its request. So the response
+// to a control is found by its sequence number, the one of the request
+// (IEEE 1815-2012 clause 4.2.2.4.4), and waitControls waits for both the
+// ends of the control requests sent and the response to the last one. The
+// unsolicited count is read after Client.Close, which delivers what waits.
 type clientMetrics struct {
 	dnp3.NopMetrics
 	mu sync.Mutex
-	// pending is the IIN of the last response since the end of the last
-	// request, nil when none came.
-	pending *app.IIN
-	// control is the IIN of the response to the last control request (a
-	// SELECT, OPERATE or DIRECT_OPERATE), nil when it had none; an automatic
-	// request of the library after it does not change it.
-	control *app.IIN
-	// controls counts the ends of control requests; ended is closed and
-	// replaced at each.
+	// responses holds the IIN of the last response with each sequence
+	// number. An operate run sends at most three requests (a SELECT, an
+	// OPERATE and a WRITE of the restart bit), so no sequence number is
+	// used twice.
+	responses map[uint8]app.IIN
+	// last is the last control request sent (SELECT, OPERATE,
+	// DIRECT_OPERATE, DIRECT_OPERATE_NR), nil before one.
+	last *app.Fragment
+	// controls counts the ends of control requests; changed is closed and
+	// replaced at each, and at each response.
 	controls    int
-	ended       chan struct{}
+	changed     chan struct{}
 	unsolicited int
 }
 
-func newClientMetrics() *clientMetrics { return &clientMetrics{ended: make(chan struct{})} }
+func newClientMetrics() *clientMetrics {
+	return &clientMetrics{responses: map[uint8]app.IIN{}, changed: make(chan struct{})}
+}
+
+func isControl(fc app.FunctionCode) bool {
+	switch fc {
+	case app.FuncSelect, app.FuncOperate, app.FuncDirectOperate, app.FuncDirectOperateNoAck:
+		return true
+	}
+	return false
+}
+
+// signal wakes waitControls; m.mu is held.
+func (m *clientMetrics) signal() {
+	close(m.changed)
+	m.changed = make(chan struct{})
+}
+
+func (m *clientMetrics) OnFragmentSent(_ net.Addr, f *app.Fragment, _ int) {
+	if !isControl(f.Function) {
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.last = f
+}
 
 func (m *clientMetrics) OnFragmentReceived(_ net.Addr, f *app.Fragment, _ int) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	switch f.Function {
 	case app.FuncResponse:
-		iin := f.IIN
-		m.pending = &iin
+		m.responses[f.Control.Seq] = f.IIN
+		m.signal()
 	case app.FuncUnsolicitedResponse:
 		m.unsolicited++
 	}
 }
 
-// OnRequest does nothing: an automatic request of the library can start
-// (and be reported) while the turn of a control request still waits for
-// the end of that request.
 func (m *clientMetrics) OnRequest(net.Addr, uint16, app.FunctionCode) {}
 
 func (m *clientMetrics) OnRequestDone(_ net.Addr, _ uint16, fc app.FunctionCode, _ time.Duration, _ error) {
+	if !isControl(fc) {
+		return
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	switch fc {
-	case app.FuncSelect, app.FuncOperate, app.FuncDirectOperate, app.FuncDirectOperateNoAck:
-		m.control = m.pending
-		m.controls++
-		close(m.ended)
-		m.ended = make(chan struct{})
-	}
-	m.pending = nil
+	m.controls++
+	m.signal()
 }
 
 func (m *clientMetrics) OnRetry(net.Addr, uint16, app.FunctionCode, int, error) {}
@@ -181,21 +205,30 @@ func (m *clientMetrics) unsolicitedFragments() int {
 	return m.unsolicited
 }
 
-// waitControls waits until the ends of n control requests were reported,
-// at most d, and returns the IIN of the response to the last one (nil when
-// it had none) and whether they were.
+// waitControls waits, at most d, until the ends of n control requests and
+// the response to the last control request sent were reported. Call it
+// only when that request got a response: when it returned a control's
+// statuses. It returns the IIN of that response (nil when no control
+// request was sent, or the last one asks for no response) and whether
+// they were reported.
 func (m *clientMetrics) waitControls(n int, d time.Duration) (*app.IIN, bool) {
 	timer := time.NewTimer(d)
 	defer timer.Stop()
 	for {
 		m.mu.Lock()
-		iin, done, ended := m.control, m.controls >= n, m.ended
+		var iin *app.IIN
+		done := m.controls >= n
+		if done && m.last != nil && !m.last.Function.NoAck() {
+			v, ok := m.responses[m.last.Control.Seq]
+			iin, done = &v, ok
+		}
+		changed := m.changed
 		m.mu.Unlock()
 		if done {
 			return iin, true
 		}
 		select {
-		case <-ended:
+		case <-changed:
 		case <-timer.C:
 			return nil, false
 		}
@@ -904,14 +937,14 @@ func runClient(argv []string) int {
 		cancel()
 		fail = classify(err)
 		// A control response with a request error is a refusal, whatever
-		// the library made of it: it reports the echo. The library hands
-		// the end of each control request it sent to the metrics before
-		// the request returns; they may still wait.
+		// the library made of it: it reports the echo. With fail nil or a
+		// command status the last control request got its response, which
+		// the metrics may report after the request returned.
 		if (fail == nil || fail.code == "command-failed") && (op == "operate" || op == "operate-multi") {
 			last, ok := metrics.waitControls(res.controls, bound)
 			switch {
 			case !ok:
-				fail = &failure{"failed", "the library did not report the end of the control request"}
+				fail = &failure{"failed", "the library did not report the control request and its response"}
 			case last != nil && *last&0x0700 != 0:
 				fail = &failure{"rejected", "the outstation refused the request: " + (*last & 0x0700).String()}
 			}
