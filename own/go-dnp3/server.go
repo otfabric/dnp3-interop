@@ -86,9 +86,8 @@ func populate(db *server.Database, fx *fixture) error {
 // what the contract's server events report. Its methods are called on the
 // association's goroutine.
 type controlHandler struct {
-	fx  *fixture
-	db  func() *server.Database
-	sec *serverEvents
+	fx *fixture
+	db func() *server.Database
 }
 
 func functionName(op server.OperateType) string {
@@ -150,7 +149,6 @@ func (h *controlHandler) check(c server.Command, direct bool) (app.CommandStatus
 }
 
 func (h *controlHandler) commandEvent(function string, c server.Command, status app.CommandStatus) {
-	h.sec.flush()
 	switch v := c.Value.(type) {
 	case app.CROB:
 		emit(object{{"event", "command"}, {"function", function}, {"type", c.GV.String()}, {"index", c.Index},
@@ -204,14 +202,12 @@ func (h *controlHandler) Restart(_ context.Context, cold bool) (time.Duration, e
 	if delay == nil {
 		return 0, errors.New("the fixture has no " + kind + " restart")
 	}
-	h.sec.flush()
 	emit(object{{"event", "restart"}, {"type", kind}})
 	return time.Duration(*delay) * time.Millisecond, nil
 }
 
 // SetTime (server.TimeHandler) is told of every time synchronization.
 func (h *controlHandler) SetTime(_ context.Context, t time.Time) {
-	h.sec.flush()
 	emit(object{{"event", "time-sync"}, {"time", formatTime(t)}})
 }
 
@@ -221,7 +217,6 @@ func (h *controlHandler) Application(_ context.Context, fc app.FunctionCode, _ [
 	switch fc {
 	case app.FuncInitializeData, app.FuncInitializeApplication, app.FuncStartApplication,
 		app.FuncStopApplication, app.FuncSaveConfiguration:
-		h.sec.flush()
 		emit(object{{"event", "manage"}, {"function", uint8(fc)}})
 		return 0
 	}
@@ -238,7 +233,6 @@ func (h *controlHandler) ActivateConfig(_ context.Context, headers []app.Header)
 			st.Results = append(st.Results, app.ActivateConfigResult{Code: 0})
 		}
 	}
-	h.sec.flush()
 	emit(object{{"event", "manage"}, {"function", uint8(app.FuncActivateConfig)}})
 	return st, 0
 }
@@ -246,7 +240,6 @@ func (h *controlHandler) ActivateConfig(_ context.Context, headers []app.Header)
 // WriteAttributeSet (server.AttributeSetWriteHandler) reports an accepted
 // write of a writable attribute.
 func (h *controlHandler) WriteAttributeSet(_ context.Context, set uint16, variation uint8, a app.Attribute) error {
-	h.sec.flush()
 	emit(object{{"event", "attribute-write"}, {"set", set}, {"variation", variation},
 		{"type", attributeTypeName(a.Type)}, {"value", attributeValue(a)}})
 	return nil
@@ -360,7 +353,7 @@ func runServer(argv []string) int {
 	servers := make([]*server.Server, count)
 	for i := range servers {
 		events := &serverEvents{wire: wire, lead: i == 0, dial: tr.connect != ""}
-		h := &controlHandler{fx: fx, sec: events}
+		h := &controlHandler{fx: fx}
 		opts := []server.Option{
 			server.WithAddress(link.Address(local + int64(i))),
 			server.WithMasters(link.Address(remote)),
@@ -386,7 +379,7 @@ func runServer(argv []string) int {
 			opts = append(opts, server.WithFileServer(files.forServer()))
 		}
 		if sec.on {
-			opts = append(opts, server.WithSecureAuthentication(sec.server()))
+			opts = append(opts, server.WithSecureAuthentication(sec.server()), server.WithSecurityEvents(events.security))
 		}
 		if serverTLS != nil && tr.connect != "" {
 			opts = append(opts, server.WithTLS(serverTLS))

@@ -2,8 +2,9 @@
 
 // Server events the library does not hand to an application, taken from
 // its metrics callbacks (dnp3.Metrics): the link-status and broadcast
-// events, the connections of a dialling outstation, and the outcome of a
-// secure authentication challenge.
+// events, the connections of a dialling outstation, and the
+// authentication errors sent; and the authenticated requests, from its
+// security events (server.WithSecurityEvents).
 
 package main
 
@@ -15,6 +16,7 @@ import (
 	dnp3 "github.com/otfabric/go-dnp3"
 	"github.com/otfabric/go-dnp3/app"
 	"github.com/otfabric/go-dnp3/link"
+	"github.com/otfabric/go-dnp3/server"
 )
 
 // wireState is what the frames of the shared channel say about the
@@ -51,14 +53,6 @@ type serverEvents struct {
 	lead bool
 	// dial: connections are reported here, not by the listener.
 	dial bool
-
-	mu sync.Mutex
-	// critical is the function code of the last critical request
-	// received, challenged is set when a challenge for it was sent, and
-	// replied is the user of the reply received for it.
-	critical   app.FunctionCode
-	challenged bool
-	replied    *uint16
 }
 
 func (m *serverEvents) OnConnect(net.Addr) {
@@ -96,65 +90,27 @@ func (m *serverEvents) OnFragmentReceived(_ net.Addr, f *app.Fragment, _ int) {
 	if m.lead && m.wire.take(f) {
 		emit(object{{"event", "broadcast"}, {"function", uint8(f.Function)}})
 	}
-	switch f.Function {
-	case app.FuncConfirm:
-		return
-	case app.FuncAuthRequest, app.FuncAuthRequestNoAck:
-		for _, h := range f.Headers {
-			if h.GV != app.G120V2 || len(h.Objects) == 0 {
-				continue
-			}
-			if r, ok := h.Objects[0].Value.(app.AuthReply); ok {
-				m.mu.Lock()
-				if m.challenged {
-					u := r.User
-					m.replied = &u
-				}
-				m.mu.Unlock()
-			}
-		}
-		return
-	}
-	// Another request: a reply before it that drew no error was
-	// authenticated.
-	m.flush()
-	m.mu.Lock()
-	m.critical, m.challenged = f.Function, false
-	m.mu.Unlock()
 }
 
 func (m *serverEvents) OnFragmentSent(_ net.Addr, f *app.Fragment, _ int) {
 	if f.Function != app.FuncAuthResponse {
-		m.flush()
 		return
 	}
 	for _, h := range f.Headers {
 		if len(h.Objects) == 0 {
 			continue
 		}
-		switch v := h.Objects[0].Value.(type) {
-		case app.AuthChallenge:
-			m.mu.Lock()
-			m.challenged, m.replied = true, nil
-			m.mu.Unlock()
-		case app.AuthError:
-			m.mu.Lock()
-			m.challenged, m.replied = false, nil
-			m.mu.Unlock()
+		if v, ok := h.Objects[0].Value.(app.AuthError); ok {
 			emit(object{{"event", "auth-error"}, {"user", v.User}, {"code", uint8(v.Code)}})
 		}
 	}
 }
 
-// flush reports a critical request whose challenge was answered and drew
-// no authentication error: it is being executed.
-func (m *serverEvents) flush() {
-	m.mu.Lock()
-	user, fc := m.replied, m.critical
-	m.replied, m.challenged = nil, false
-	m.mu.Unlock()
-	if user != nil {
-		emit(object{{"event", "auth"}, {"user", *user}, {"function", uint8(fc)}})
+// security reports a critical request whose authentication verified: it
+// is executed.
+func (m *serverEvents) security(e server.SecurityEvent) {
+	if e.Kind == server.EventAuthentication && e.Err == nil {
+		emit(object{{"event", "auth"}, {"user", e.User}, {"function", uint8(e.Function)}})
 	}
 }
 
