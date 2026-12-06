@@ -122,8 +122,9 @@ less than one operation:
 - A refused control is reported `rejected` from the IIN of the response, which
   `client.Operate` does not return: the adapter takes it from the metrics of
   the response. Since go-dnp3 v1.22.0 the metrics are called on a goroutine
-  of their own, possibly after the request returned, and a response can be
-  reported after the end of its request (`OnRequestDone`). The adapter finds
+  of their own, possibly after the request returned. Up to v1.23.0 a
+  response could be reported after the end of its request (`OnRequestDone`);
+  since v1.24.0 it is reported before. The adapter finds
   the response to the last control request it sent (`OnFragmentSent`) by its
   sequence number and waits for it and for the end of each control request,
   so an automatic WRITE of the restart bit after it changes nothing.
