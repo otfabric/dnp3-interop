@@ -64,7 +64,7 @@ does not declare is skipped for that pairing and counted as such.
 | Client → Server | opendnp3 | dscsystems | cbsigma |
 |-----------------|:--------:|:----------:|:-------:|
 | **opendnp3** | pass | pass ² | pass ⁵ |
-| **dscsystems** | pass ¹ | pass ¹ ² ³ | pass ¹ |
+| **dscsystems** | pass ¹ | pass ¹ ² | pass ¹ |
 | **dnp3py** | pass ⁴ | pass ² ⁴ | pass ⁴ |
 | **cbsigma** | pass | pass ² | pass |
 | **nfmdnp3** | known bug ⁶ | known bug ⁶ | known bug ⁶ |
@@ -73,7 +73,6 @@ does not declare is skipped for that pairing and counted as such.
 DSC go-dnp3 master cannot send or report; with direct operate no ack, which it
 can send.
 ² with a known bug of the DSC go-dnp3 outstation's FREEZE AND CLEAR, below.
-³ with the known master-address bug below.
 ⁴ with direct operate no ack and the freezes without acknowledgement, which
 the dnp3py master sends. dnp3py has no server column: it cannot serve the
 baseline. How the outstations compare on the `dnp3py` fixture is below
@@ -644,22 +643,25 @@ g23v5, g23v6 and the policy, with the reason, and tested for the change itself.
 The baseline's frozen counter events are g23v1 and g23v2, which have no time
 stamp, so there the time stamp is checked only for being absent.
 
-### DSC go-dnp3: the outstation does not filter the master address
+### DSC go-dnp3: the outstation serves its own master once told which
 
-Its outstation processes requests from a master address other than its
-configured master's and answers them, to that address: the stack checks the
-destination and that the source is a valid address, not that it is the
-configured master
+Up to v0.8.2 the DSC go-dnp3 outstation processed requests from any master
+address and answered them, to that address: the stack checked the destination
+and that the source was a valid address, not that it was the configured master
 ([`internal/stack/stack.go#L305-L342`](https://github.com/dscsystems/go-dnp3/blob/1fcec1d7881541d794fe257d2ede3ba46587b500/internal/stack/stack.go#L305-L342)),
-and the session answers to the request's source
+and the session answered to the request's source
 ([`outstation/session.go#L1709-L1716`](https://github.com/dscsystems/go-dnp3/blob/1fcec1d7881541d794fe257d2ede3ba46587b500/outstation/session.go#L1709-L1716)).
-Its master drops frames addressed to another master address (v0.8.2:
-`Stack.addressedToUs`), but the answer is addressed to the address it asked
-from, so it takes it.
-The other masters drop the answer, so DSC go-dnp3 against itself reads an IIN
-where every other pairing times out. A control sent from another master
-address is carried out whichever master sends it (`make features`,
-`[address]`). Listed in the known bugs.
+A control from another master address was carried out.
+
+v0.9.1 adds a security policy that lists the allowed masters
+(`secevent.Policy.AllowedMasters` with `RejectUnexpectedMaster`): a primary
+frame from any other source is dropped before the link layer acts on it. The
+library still answers any master by default; the adapter
+([`adapters/dscsystems/masters.go`](../adapters/dscsystems/masters.go)) sets
+the policy to the configured master, as the contract's `--remote-addr` asks.
+Everything else the policy turns on only reports. With it, the `[address]`
+checks of `make features` pass and the three known bugs of the master address
+are gone.
 
 ### DSC go-dnp3 sets PARAMETER_ERROR only for a control of a point that does not exist
 
@@ -771,7 +773,7 @@ time of a relative-time object null: such an object is taken at its value.
 v1.11.0 the File Descriptor (g70v7) of the answer carries the file name of the
 request (`/readme.txt`), as IEEE 1815-2012 4.4.18 asks, and since v0.12.0 the
 `[files] file-info` checks of `scripts/features.sh` ask for exactly that. The
-DSC go-dnp3 v0.8.2 outstation answers with the last path element
+DSC go-dnp3 outstation (v0.8.2 and v0.9.1) answers with the last path element
 (`readme.txt`), a known difference in `tests/known-bugs.tsv`; cB-Sigma v0.3.2
 answers with the name of the request.
 
