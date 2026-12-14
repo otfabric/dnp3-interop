@@ -12,17 +12,17 @@
 # main. go.mod and go.sum here are only a starting point for local work.
 
 ARG BASE_REGISTRY=docker.io/library
-# golang:1.27.4-trixie and debian:trixie-slim, multi-arch indexes
+# golang:1.27.5-trixie and debian:trixie-slim, multi-arch indexes
 # (linux/amd64 and linux/arm64): the digests of the reference images.
-ARG GOLANG_DIGEST=sha256:f18c3d73a184fb0582828510722e723b63a93f7188d11dd223d9be6f6880e65d
-ARG DEBIAN_DIGEST=sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2
+ARG GOLANG_DIGEST=sha256:0927a69e8e51ee2a7c8a9eebd81faf0dc9b363f3192a7e84f8c9b41635565f3c
+ARG DEBIAN_DIGEST=sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 # The snapshot of the Debian archive that debian:trixie-slim at that digest was
 # built from (its /etc/apt/sources.list.d/debian.sources names it). Packages
 # are installed from that snapshot at pinned versions, so a build gets the
 # same packages every time; versions.yaml mirrors them.
-ARG DEBIAN_SNAPSHOT=20261104T212339Z
+ARG DEBIAN_SNAPSHOT=20261213T203358Z
 
-FROM ${BASE_REGISTRY}/golang:1.27.4-trixie@${GOLANG_DIGEST} AS build
+FROM ${BASE_REGISTRY}/golang:1.27.5-trixie@${GOLANG_DIGEST} AS build
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 

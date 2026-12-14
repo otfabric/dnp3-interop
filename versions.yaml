@@ -67,9 +67,9 @@ implementations:
     upstream: "DSC Systems go-dnp3"
     repository: "https://github.com/dscsystems/go-dnp3"
     module: "github.com/dscsystems/go-dnp3"
-    version: "v0.8.2"            # latest release
-    revision: "1fcec1d7881541d794fe257d2ede3ba46587b500"
-    module_sum: "h1:akDLzx3nf+Ld2+iY1j6H+SJzm/ixxy9fpt1WlEFLjQM="   # go.sum
+    version: "v0.9.1"            # latest release
+    revision: "85d17c0b576d2942354d211cf278973525a0d98c"
+    module_sum: "h1:I4FXkPb/seuctkeR3rRaMKs6v4+Vy8Y06PwP44UCwaU="   # go.sum
     license: "GPL-3.0-or-later"
     language: "Go"
     independent_engine: true
@@ -147,30 +147,30 @@ dependencies:
 # at its digest was built from) at these versions. The Dockerfiles pin them:
 # scripts/check-versions.sh fails when a Dockerfile installs a package or
 # names a snapshot that is not here. Move them with the base image digest.
-debian_snapshot: "20261104T212339Z"
+debian_snapshot: "20261213T203358Z"
 debian_packages:
   ca-certificates: "20250419+deb13u1"
   cmake: "3.31.6-2"
   g++: "4:14.2.0-1"
   git: "1:2.47.3-0+deb13u1"
-  libssl-dev: "3.5.7-1~deb13u3"
-  libssl3t64: "3.5.7-1~deb13u3"
+  libssl-dev: "3.5.10-1~deb13u1"
+  libssl3t64: "3.5.10-1~deb13u1"
   make: "4.4.1-2"
   nlohmann-json3-dev: "3.11.3-2.1"
   socat: "1.8.0.3-1+deb13u1"
 
 base_images:
-  # Digests recorded 2026-11-11 (golang 2026-11-20, the tag moved); the Dockerfiles pin these by digest. used_by:
+  # Digests recorded 2026-12-14 (golang 1.27.5 and python 3.14.11: new patch releases; debian and python 3.12.16: the tag moved); the Dockerfiles pin these by digest. used_by:
   # the images whose Dockerfile pins it (adapters/<name>/, and otfabric for
   # own/go-dnp3/). scripts/check-versions.sh checks both ways.
   debian_trixie_slim:
-    image: "docker.io/library/debian:trixie-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2"
+    image: "docker.io/library/debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0"
     used_by: [opendnp3, dscsystems, cbsigma, otfabric]
-  python_3_14_10_slim_trixie:
-    image: "docker.io/library/python:3.14.10-slim-trixie@sha256:9aaa474097d094040649f2162a627c0049b408f52138d980916788d80f04802f"
+  python_3_14_11_slim_trixie:
+    image: "docker.io/library/python:3.14.11-slim-trixie@sha256:03d49e06b761277805c529646a538515c22d7b1e2240fc62b704b0e027a2ae2e"
     used_by: [dnp3py, nfmdnp3]
-  golang_1_27_4_trixie:
-    image: "docker.io/library/golang:1.27.4-trixie@sha256:f18c3d73a184fb0582828510722e723b63a93f7188d11dd223d9be6f6880e65d"
+  golang_1_27_5_trixie:
+    image: "docker.io/library/golang:1.27.5-trixie@sha256:0927a69e8e51ee2a7c8a9eebd81faf0dc9b363f3192a7e84f8c9b41635565f3c"
     used_by: [dscsystems, cbsigma, otfabric]
 
 # The tooling of the Makefile and the workflows, pinned by version and digest
@@ -180,7 +180,7 @@ base_images:
 tooling:
   shellcheck: "koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d"
   hadolint: "hadolint/hadolint:v2.15.1@sha256:32dac94127fd60b7b7e3fbfc65e1383b9b5e25c9bfd7b8536de7a539fe68a12d"
-  python: "library/python:3.12.16-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b"
+  python: "library/python:3.12.16-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016"
   bats: "bats/bats:1.14.0@sha256:5322b877351fda0cc435de8c6116de7d0a2ec79d7c680132a0ef329a633bc66f"
   trivy: "ghcr.io/aquasecurity/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb"
   govulncheck: "golang.org/x/vuln/cmd/govulncheck@v1.9.0"   # run with the golang image of the adapters

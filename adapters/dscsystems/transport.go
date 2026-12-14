@@ -289,11 +289,12 @@ func serverChannel(t transport, bind string, port int64) (ch channel.Channel, ad
 	return ln, addr, now, nil
 }
 
-// udpOutstation works around DSC go-dnp3 v0.8.2: an outstation without a
-// configured peer fails its first unsolicited response ("no UDP peer known
-// yet"), the session takes that for a lost connection and reconnects, and
-// the readers of the abandoned sessions keep taking datagrams from the
-// shared socket, so requests go missing. A datagram to nobody is dropped here
+// udpOutstation works around DSC go-dnp3 v0.9.1 (since v0.8.2,
+// dscsystems/go-dnp3#16): an outstation without a configured peer fails its
+// first unsolicited response ("no UDP peer known yet"), the session takes
+// that for a lost connection and reconnects, and the readers of the
+// abandoned sessions keep taking datagrams from the shared socket, so
+// requests go missing. A datagram to nobody is dropped here
 // instead, as UDP would lose it; the session carries on.
 type udpOutstation struct{ channel.Channel }
 

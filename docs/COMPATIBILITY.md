@@ -16,7 +16,7 @@ self-tested as a candidate.
 |---------|----------|--------|--------|-----|--------|
 | `opendnp3` | [opendnp3](https://github.com/dnp3/opendnp3) | 3.1.2 | 3.1.2 (archived) | commit `26b4c01e4839bbbda8866655e086471c4917ee53` | independent, C++ |
 | `dnp3py` | [dnp3py](https://github.com/craigpnnl/dnp3py) (both roles; outstation on the dnp3py fixture) | 0.6.0 | 0.6.0 | PyPI wheel `dnp3py==0.6.0`, hash in `requirements.txt` (tag commit `c00d5df22e779df72f7caa4402c3f34957eb276d`) | independent, Python |
-| `dscsystems` | [DSC Systems go-dnp3](https://github.com/dscsystems/go-dnp3) | v0.8.2 | v0.8.2 | Go module `github.com/dscsystems/go-dnp3@v0.8.2` (commit `1fcec1d7881541d794fe257d2ede3ba46587b500`), checksum in `go.sum` | independent, Go |
+| `dscsystems` | [DSC Systems go-dnp3](https://github.com/dscsystems/go-dnp3) | v0.9.1 | v0.9.1 | Go module `github.com/dscsystems/go-dnp3@v0.9.1` (commit `85d17c0b576d2942354d211cf278973525a0d98c`), checksum in `go.sum` | independent, Go |
 | `cbsigma` | [cB-Sigma dnp3](https://github.com/cB-Sigma/dnp3) | v0.3.2 | v0.3.2 | Go module `github.com/cB-Sigma/dnp3@v0.3.2` (commit `3f917d8b36e5a782d8efd809f3dfced44e7dd572`), checksum in `go.sum` | independent, Go |
 | `nfmdnp3` | [nfm-dnp3](https://github.com/fxodell/dnp3py) (master only) | 1.0.1 | 1.0.1 | PyPI wheel `nfm-dnp3==1.0.1`, hash in `requirements.txt` (tag commit `8d1dc7f50d319a8dbb90e1c3091754d6ab02d1a6`) | independent, Python |
 
@@ -224,8 +224,8 @@ go-dnp3's outstation only, through the library's `Config.ActivateConfig`,
 with g91v1. dnp3py's parser cannot frame g91v1 ("unknown_width"), so the
 activation status is not reported; the request succeeds by its IIN. Without
 an `ActivateConfig` handler DSC go-dnp3 would hand 31 to the management
-handler of 15..19 and answer PARAMETER_ERROR (v0.8.2
-`outstation/services.go`, `onManagement`).
+handler of 15..19 and answer PARAMETER_ERROR (v0.9.1
+`outstation/services.go`, unchanged since v0.8.2, `onManagement`).
 
 ### Broadcast
 
@@ -357,7 +357,7 @@ not trust sees the connection close afterwards, and its error code differs
 by library; the self-test checks only that the operation fails. A master that does not trust the outstation
 fails to connect (`connect-failed`) with both.
 
-### DSC go-dnp3 (v0.8.2): its UDP outstation loses requests without a peer
+### DSC go-dnp3 (v0.9.1): its UDP outstation loses requests without a peer
 
 Without a configured peer, the outstation's first unsolicited response fails
 with "no UDP peer known yet". The session takes that for a lost connection
@@ -606,7 +606,7 @@ Observed, stack by stack:
 
 | Outstation | A freeze that changes no frozen value | Generation setting | Events not yet polled |
 |------------|---------------------------------------|--------------------|-----------------------|
-| DSC go-dnp3 v0.8.2 | Raises a frozen counter event: `setFrozen` is told a freeze produced the value ([outstation/database.go](https://github.com/dscsystems/go-dnp3/blob/1fcec1d7881541d794fe257d2ede3ba46587b500/outstation/database.go#L399-L403), where a comment gives this as the design) | none | all kept |
+| DSC go-dnp3 v0.9.1 | Raises a frozen counter event: `setFrozen` is told a freeze produced the value ([outstation/database.go](https://github.com/dscsystems/go-dnp3/blob/85d17c0b576d2942354d211cf278973525a0d98c/outstation/database.go#L399-L403), where a comment gives this as the design) | none | all kept |
 | opendnp3 3.1.2 | Raises none: the library's freeze detects the event ([FreezeRequestHandler.cpp](https://github.com/dnp3/opendnp3/blob/26b4c01e4839bbbda8866655e086471c4917ee53/cpp/lib/src/outstation/FreezeRequestHandler.cpp#L48-L60), default `EventMode::Detect`) | none: an application's `FreezeCounter` takes a mode, a master's freeze does not | all kept |
 | dnp3py 0.6.0 | Raises no frozen counter events at all | none | n/a |
 

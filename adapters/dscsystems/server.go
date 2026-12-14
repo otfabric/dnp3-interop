@@ -460,6 +460,7 @@ func runServer(argv []string) int {
 		Log:   libraryLog(),
 
 		SecureAuthentication: sec.outstation(),
+		Security:             masterPolicy(uint16(remote)),
 	}
 	attributeConfig(fx, &config)
 	// --outstations N (contract 1.3): N outstations at consecutive link

@@ -12,25 +12,25 @@
 # Docker Hub serves exactly the same images; CI uses one to stay clear of
 # Docker Hub's pull rate limit (see the Makefile).
 ARG BASE_REGISTRY=docker.io/library
-ARG GOLANG_DIGEST=sha256:f18c3d73a184fb0582828510722e723b63a93f7188d11dd223d9be6f6880e65d
-ARG DEBIAN_DIGEST=sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2
+ARG GOLANG_DIGEST=sha256:0927a69e8e51ee2a7c8a9eebd81faf0dc9b363f3192a7e84f8c9b41635565f3c
+ARG DEBIAN_DIGEST=sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 # The snapshot of the Debian archive that debian:trixie-slim at that digest was
 # built from (its /etc/apt/sources.list.d/debian.sources names it). Packages
 # are installed from that snapshot at pinned versions, so a build gets the
 # same packages every time; versions.yaml mirrors them.
-ARG DEBIAN_SNAPSHOT=20261104T212339Z
+ARG DEBIAN_SNAPSHOT=20261213T203358Z
 
 # ---------------------------------------------------------------------------
 # Stage 1: build the adapter (the upstream module linked in)
 # ---------------------------------------------------------------------------
-FROM ${BASE_REGISTRY}/golang:1.27.4-trixie@${GOLANG_DIGEST} AS build
+FROM ${BASE_REGISTRY}/golang:1.27.5-trixie@${GOLANG_DIGEST} AS build
 
 # The release pin. "make candidate-dscsystems CANDIDATE_VERSION=<version>" overrides it to try another
 # upstream version (a tag or a commit) without touching the pin.
-ARG UPSTREAM_VERSION=v0.8.2
+ARG UPSTREAM_VERSION=v0.9.1
 # The commit of the release tag, for print-capabilities (the module proxy
 # serves the tag; go.sum has the checksum).
-ARG UPSTREAM_SHA=1fcec1d7881541d794fe257d2ede3ba46587b500
+ARG UPSTREAM_SHA=85d17c0b576d2942354d211cf278973525a0d98c
 ARG ADAPTER_VERSION=dev
 
 ENV CGO_ENABLED=0 GOFLAGS=-mod=mod
