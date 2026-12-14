@@ -195,7 +195,8 @@ file transfer.
 
 ¹⁴ DSC go-dnp3's SAv5 is a subset: challenge-reply with MAC algorithm 4
 (HMAC-SHA-256, 16 octets), AES-128 or AES-256 key wrap, no aggressive mode
-(its outstation answers an aggressive mode request with error 4), no remote
+(its outstation challenges an aggressive mode request instead of answering
+error 4, a known bug: COMPATIBILITY.md), no remote
 key management, unsolicited responses not authenticated. The capability
 document says so in `secureAuthentication`.
 

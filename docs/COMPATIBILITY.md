@@ -663,6 +663,21 @@ Everything else the policy turns on only reports. With it, the `[address]`
 checks of `make features` pass and the three known bugs of the master address
 are gone.
 
+### DSC go-dnp3: an aggressive mode request is challenged
+
+DSC go-dnp3 v0.9.1 has no aggressive mode. IEEE 1815-2012 Table 7-8 (the
+Challenger state machine), row 20, has an outstation with aggressive mode
+disabled discard an aggressive mode request and answer error 4, Aggressive
+Mode Not Supported. The DSC go-dnp3 outstation instead challenges the request
+as it challenges any critical request
+([`outstation/security.go#L147-L190`](https://github.com/dscsystems/go-dnp3/blob/85d17c0b576d2942354d211cf278973525a0d98c/outstation/security.go#L147-L190)),
+and sends no error 4. A master that answers the challenge has the request,
+with its g120v3 and g120v9 objects, carried to the application layer, which
+does not know them (OBJECT_UNKNOWN); the cB-Sigma master then falls back to
+challenge-reply. `[sa-aggressive] an outstation without aggressive mode
+answers error 4` is a known bug (`dscsystems-aggressive-mode-challenged`),
+reported as [dscsystems/go-dnp3#28](https://github.com/dscsystems/go-dnp3/issues/28).
+
 ### DSC go-dnp3 sets PARAMETER_ERROR only for a control of a point that does not exist
 
 For a control the handler refuses with NOT_SUPPORTED on an existing point (an

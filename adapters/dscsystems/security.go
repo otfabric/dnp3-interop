@@ -81,9 +81,11 @@ func (s security) outstation() *outstation.SecureAuthenticationConfig {
 		StatisticsClass:     dnpClass(s.statisticsClass),
 		StatisticsThreshold: s.statisticsThreshold,
 		// Called for a critical request whose challenge was answered with a
-		// valid MAC, just before it is executed.
+		// valid MAC, just before it is executed. The library has no
+		// aggressive mode, so every one was challenged (contract 1.6:
+		// aggressive false).
 		Authorize: func(user uint16, function uint8) bool {
-			emit(object{{"event", "auth"}, {"user", user}, {"function", function}})
+			emit(object{{"event", "auth"}, {"user", user}, {"function", function}, {"aggressive", false}})
 			return true
 		},
 	}

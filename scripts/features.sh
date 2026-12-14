@@ -747,7 +747,10 @@ coverage() {
         name="gm-${server}-${RUN_ID}"
         start "${server}" "${name}" -- --fixture "${CONTROLS}"
         if wait_ready "${name}"; then
-            doc=$(client "${client}" -- operate --type g12v1 --index 0 --code LATCH_ON --operate-code LATCH_OFF --mode sbo --host "${name}")
+            # The OPERATE would change the output (LATCH_ON on an output that
+            # starts off, 10 on an analog output that starts at 0), so a
+            # carried-out OPERATE shows in the read back.
+            doc=$(client "${client}" -- operate --type g12v1 --index 0 --code LATCH_OFF --operate-code LATCH_ON --mode sbo --host "${name}")
             at_pair "coverage.operate-differs-from-select" "${pair}"
             check "${pair}: [select] an OPERATE with another code than its SELECT" "ok=false error=command-failed NO_SELECT" \
                 "$(outcome "${doc}") $(jq -r '.commandStatus' <<<"${doc}" 2>/dev/null)"
@@ -758,6 +761,11 @@ coverage() {
             at_pair "coverage.operate-differing-from-select-is-not-carried-out" "${pair}"
             check "${pair}: [select] neither control is carried out" "false 0" \
                 "$(at_index "$(client "${client}" -- read --group 10 --variation 0 --start 0 --stop 0 --host "${name}")" 10 0) $(at_index "$(client "${client}" -- read --group 40 --variation 0 --start 0 --stop 0 --host "${name}")" 40 0)"
+            # No command event of an OPERATE that succeeded: the control
+            # handler carried neither out.
+            at_pair "coverage.operate-differing-from-select-no-operate-event" "${pair}"
+            check "${pair}: [select] the server reports no OPERATE carried out" "0" \
+                "$(docker logs "${name}" 2>/dev/null | jq -s '[.[] | select(.event == "command" and .function == "operate" and .status == "SUCCESS")] | length')"
         fi
         stop_server "${name}"
     else
@@ -984,6 +992,12 @@ large_objects() {
     fi
 }
 
+# response_points <document>: every object of a response, whatever its
+# group, as large_objects prints them, sorted.
+response_points() {
+    jq -r '[.objects[]? | "g\(.group):\(.index)=\(.value|tostring)"] | sort | join(" ")' <<<"$1" 2>/dev/null
+}
+
 # large_index_objects <group> <index>...: the points of the large fixture
 # with the group and indexes, as large_objects prints them.
 large_index_objects() {
@@ -1010,26 +1024,28 @@ large_checks() {
         at_pair "large.integrity-poll-of-several-fragments-returns-every-point" "${pair}"
         check "${pair}: [large] an integrity poll of several fragments returns every point" \
             "$(large_objects -)" "$(large_objects "${doc}")"
+        # A read returns exactly the points asked for: the whole response is
+        # compared, so a point outside the range fails the check.
         doc=$(client "${client}" -- read --group 30 --variation 0 --start 250 --stop 599 --host "${name}" --timeout-ms 10000)
         at_pair "large.read-of-analog-inputs-250-to-599" "${pair}"
-        check "${pair}: [large] a read of analog inputs 250 to 599 returns them" \
-            "$(large_objects - 250 599 | tr ' ' '\n' | grep '^g30:' | paste -sd' ' -)" "$(large_objects "${doc}" 250 599)"
+        check "${pair}: [large] a read of analog inputs 250 to 599 returns them and nothing else" \
+            "ok=true error=- $(large_objects - 250 599 | tr ' ' '\n' | grep '^g30:' | paste -sd' ' -)" "$(outcome "${doc}") $(response_points "${doc}")"
         doc=$(client "${client}" -- read --group 1 --variation 0 --start 256 --stop 299 --host "${name}" --timeout-ms 10000)
         at_pair "large.read-of-binary-inputs-256-to-299" "${pair}"
-        check "${pair}: [large] a read of binary inputs 256 to 299 returns them" \
-            "$(large_objects - 256 299 | tr ' ' '\n' | grep '^g1:' | paste -sd' ' -)" "$(large_objects "${doc}" 256 299)"
+        check "${pair}: [large] a read of binary inputs 256 to 299 returns them and nothing else" \
+            "ok=true error=- $(large_objects - 256 299 | tr ' ' '\n' | grep '^g1:' | paste -sd' ' -)" "$(outcome "${doc}") $(response_points "${doc}")"
         # A read of listed indexes (contract 1.6, IEEE 1815-2012 4.2.2.7.3.2):
         # qualifier 0x17 for indexes up to 255, 0x28 above. Only the listed
         # points come back.
         if has "${server}" indexReadServer && has "${client}" indexReadClient; then
             doc=$(client "${client}" -- read --group 30 --variation 0 --indexes 3,17,200 --host "${name}")
             at_pair "index-read.one-octet-indexes" "${pair}"
-            check "${pair}: [index-read] a read of analog inputs 3, 17 and 200 (qualifier 0x17) returns them" \
-                "$(large_index_objects 30 3 17 200)" "$(large_objects "${doc}")"
+            check "${pair}: [index-read] a read of analog inputs 3, 17 and 200 (qualifier 0x17) returns them and nothing else" \
+                "ok=true error=- $(large_index_objects 30 3 17 200)" "$(outcome "${doc}") $(response_points "${doc}")"
             doc=$(client "${client}" -- read --group 1 --variation 0 --indexes 0,256,299 --host "${name}")
             at_pair "index-read.two-octet-indexes" "${pair}"
-            check "${pair}: [index-read] a read of binary inputs 0, 256 and 299 (qualifier 0x28) returns them" \
-                "$(large_index_objects 1 0 256 299)" "$(large_objects "${doc}")"
+            check "${pair}: [index-read] a read of binary inputs 0, 256 and 299 (qualifier 0x28) returns them and nothing else" \
+                "ok=true error=- $(large_index_objects 1 0 256 299)" "$(outcome "${doc}") $(response_points "${doc}")"
         else
             at_pair "skipped.index-read" "${pair}"
             skip "${pair}: [index-read] read by index list (needs server:indexReadServer,client:indexReadClient)"

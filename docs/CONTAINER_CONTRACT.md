@@ -599,8 +599,10 @@ after a key change is still challenged. An image whose master can do this has
 `secureAuthentication.aggressiveMode` true; `--sa-aggressive` is a usage
 error in one that has not. An image's outstation with `aggressiveMode` true
 accepts aggressive mode requests and reports them with `auth` and
-`aggressive` true; one with it false answers error 4 (aggressive mode not
-supported, `auth-error` `code` 4).
+`aggressive` true. One with it false must discard an aggressive mode request
+and answer error 4, Aggressive Mode Not Supported (`auth-error` `code` 4; IEEE
+1815-2012 Table 7-8, row 20); `[sa-aggressive]` checks that. Every `auth`
+event of an image with `aggressiveMode` false has `aggressive` false.
 
 ### Security statistics
 
