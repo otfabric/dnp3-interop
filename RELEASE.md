@@ -29,6 +29,30 @@ manual workflow and no releases (`own/go-dnp3/README.md`).
 
 ---
 
+## v0.12.5
+
+**Date:** 2026-12-14
+**Previous release:** v0.12.4
+
+Container contract 1.5 and fixture format 1.0 are unchanged. The dscsystems image moves to DSC go-dnp3 v0.9.1, and every image moves to the current base image digests. Consumers pinned to v0.12.4 should move: the Go images built from v0.12.4 carry the encoding/json issue GO-2026-7038.
+
+### Changed
+
+- **dscsystems** builds on DSC go-dnp3 v0.9.1 (from v0.8.2, commit 85d17c0b). The library can now limit an outstation to the masters it lists (`secevent.Policy.AllowedMasters` with `RejectUnexpectedMaster`). It does not do this by default. The adapter sets the policy to the configured master, as the contract's `--remote-addr` asks, so a request from another master address is dropped and not answered (docs/COMPATIBILITY.md).
+- **Base images**: golang 1.27.5 (fixes GO-2026-7038 in encoding/json, which failed the nightly govulncheck), python 3.14.11, and python 3.12.16 and debian:trixie-slim at their new digests.
+- **Debian packages** from snapshot 20261213T203358Z, the first that matches the new base image: libssl-dev and libssl3t64 3.5.10-1~deb13u1.
+
+### Fixed
+
+- The three known bugs of the DSC go-dnp3 master address no longer reproduce and are removed from `tests/known-bugs.tsv`: `dscsystems-master-address-client`, `-server` and `-control`. The other dscsystems rows move to v0.9.1 and still reproduce.
+
+### Docs
+
+- COMPATIBILITY.md: the master-address section describes the v0.9.1 policy, and the DSC go-dnp3 version moves to v0.9.1.
+- SECURITY.md: v0.12.5 is the supported release.
+
+---
+
 ## v0.12.4
 
 **Date:** 2026-11-30
