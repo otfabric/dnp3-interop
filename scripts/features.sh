@@ -1022,8 +1022,10 @@ large_checks() {
     if wait_ready "${name}"; then
         doc=$(client "${client}" -- integrity-poll --host "${name}" --timeout-ms 10000)
         at_pair "large.integrity-poll-of-several-fragments-returns-every-point" "${pair}"
-        check "${pair}: [large] an integrity poll of several fragments returns every point" \
-            "$(large_objects -)" "$(large_objects "${doc}")"
+        # The fixture has no event classes, so the poll returns its static
+        # points and nothing else; the whole response is compared.
+        check "${pair}: [large] an integrity poll of several fragments returns every point and nothing else" \
+            "ok=true error=- $(large_objects -)" "$(outcome "${doc}") $(response_points "${doc}")"
         # A read returns exactly the points asked for: the whole response is
         # compared, so a point outside the range fails the check.
         doc=$(client "${client}" -- read --group 30 --variation 0 --start 250 --stop 599 --host "${name}" --timeout-ms 10000)
