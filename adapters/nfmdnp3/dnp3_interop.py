@@ -517,6 +517,20 @@ def prefixed(group, variation, items):
     return ObjectHeader(group=group, variation=variation, qualifier=qualifier, count=len(items), data=data)
 
 
+def parse_indexes(text):
+    """read --indexes (contract 1.6): 1 to 255 point indexes, 0..65535 each."""
+    parts = text.split(",") if text else []
+    if not 1 <= len(parts) <= 255:
+        raise UsageError("--indexes must list 1 to 255 indexes")
+    out = []
+    for p in parts:
+        p = p.strip()
+        if not p.isdigit() or int(p) > 65535:
+            raise UsageError(f"--indexes: '{p}' is not an index 0..65535")
+        out.append(int(p))
+    return out
+
+
 def control(group, variation, index, payload):
     """One control object with an index prefix."""
     return prefixed(group, variation, [(index, payload)])
@@ -547,7 +561,12 @@ def parse_operation(op, a):
     if op == "read":
         g, v = a.required_integer("group", 0, 255), a.required_integer("variation", 0, 255)
         r = a.range()
-        header = start_stop(g, v, *r) if r else all_objects(g, v)
+        if a.has("indexes"):
+            if r:
+                raise UsageError("--indexes does not go with --start and --stop")
+            header = prefixed(g, v, [(i, b"") for i in parse_indexes(a.str("indexes", ""))])
+        else:
+            header = start_stop(g, v, *r) if r else all_objects(g, v)
         return lambda s: s.request(F.READ, [header])
     if op == "operate":
         return parse_operate(a)
@@ -821,7 +840,7 @@ def client_main(argv):
     flags = {"host", "port", "local-addr", "remote-addr", "connect-timeout-ms", "timeout-ms", "collect-ms", "transport"}
     flags |= {
         "event-poll": {"classes"}, "enable-unsolicited": {"classes"}, "disable-unsolicited": {"classes"},
-        "read": {"group", "variation", "start", "stop"},
+        "read": {"group", "variation", "start", "stop", "indexes"},
         "operate": {"type", "index", "code", "count", "on-ms", "off-ms", "value", "mode", "operate-delay-ms"},
         "time-sync": {"procedure"}, "restart": {"type"}, "assign-class": {"class", "group", "start", "stop"},
         "monitor": {"duration-ms"}, "freeze": {"group", "at", "interval-ms"},
@@ -962,6 +981,9 @@ def print_capabilities():
             "operateWithoutSelectClient": True,
             "noConfirmClient": False,
             "noUnsolicitedConfirmClient": False,
+            # Contract 1.6.
+            "indexReadServer": False,
+            "indexReadClient": True,
         },
         "frozenEventPolicies": [],
         "unsupportedReasons": {

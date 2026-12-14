@@ -323,7 +323,12 @@ func parseOperation(op string, a args) (request, error) {
 		if err != nil {
 			return nil, err
 		}
-		h, err := objectHeader(a, g, v)
+		var h app.Header
+		if a.has("indexes") {
+			h, err = indexListHeader(a, g, v)
+		} else {
+			h, err = objectHeader(a, g, v)
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -458,6 +463,38 @@ func objectHeader(a args, g, v uint8) (app.Header, error) {
 	return app.IndexRange(app.GV(g, v), uint32(start), uint32(stop)), nil
 }
 
+// indexListHeader is the header of read --indexes (contract 1.6): the
+// listed indexes, with an index-prefixed qualifier, 0x17 when every index
+// fits one octet and 0x28 otherwise (IEEE 1815-2012 4.2.2.7.3.2).
+func indexListHeader(a args, g, v uint8) (app.Header, error) {
+	if a.has("start") || a.has("stop") {
+		return app.Header{}, usagef("--indexes does not go with --start and --stop")
+	}
+	indexes, err := parseIndexes(a.str("indexes", ""))
+	if err != nil {
+		return app.Header{}, err
+	}
+	return app.IndexList(app.GV(g, v), indexes...), nil
+}
+
+// parseIndexes reads a comma-separated list of 1 to 255 point indexes,
+// 0..65535 each.
+func parseIndexes(s string) ([]uint32, error) {
+	parts := strings.Split(s, ",")
+	if s == "" || len(parts) > 255 {
+		return nil, usagef("--indexes must list 1 to 255 indexes")
+	}
+	out := make([]uint32, len(parts))
+	for i, p := range parts {
+		n, err := strconv.ParseUint(strings.TrimSpace(p), 10, 16)
+		if err != nil {
+			return nil, usagef("--indexes: '%s' is not an index 0..65535", p)
+		}
+		out[i] = uint32(n)
+	}
+	return out, nil
+}
+
 func parseFreeze(a args) (request, error) {
 	group, err := a.integer("group", 20, 20, 30)
 	if err != nil || (group != 20 && group != 30) {
@@ -518,7 +555,10 @@ func parseOperate(a args) (request, error) {
 	if err != nil {
 		return nil, err
 	}
-	var cmd client.Command
+	if (a.has("operate-code") || a.has("operate-value")) && mode != "sbo" {
+		return nil, usagef("--operate-code and --operate-value need --mode sbo")
+	}
+	var cmd, opCmd client.Command
 	if kind == "g12v1" {
 		if a.has("value") {
 			return nil, usagef("--value is for g41")
@@ -545,9 +585,22 @@ func parseOperate(a args) (request, error) {
 		}
 		crob.Count, crob.OnTime, crob.OffTime = count, on, off
 		cmd = client.Command{Index: uint32(index), Value: crob, GV: app.G12V1}
+		opCmd = cmd
+		if a.has("operate-value") {
+			return nil, usagef("--operate-value is for g41")
+		}
+		if a.has("operate-code") {
+			// Contract 1.6: an OPERATE that differs from its SELECT.
+			op, ok := controlCodes[a.str("operate-code", "")]
+			if !ok {
+				return nil, usagef("--operate-code must be LATCH_ON, LATCH_OFF, PULSE_ON, PULSE_OFF, CLOSE or TRIP")
+			}
+			op.Count, op.OnTime, op.OffTime = count, on, off
+			opCmd.Value = op
+		}
 	} else {
-		if slices.ContainsFunc([]string{"code", "count", "on-ms", "off-ms"}, a.has) {
-			return nil, usagef("--code, --count, --on-ms and --off-ms are for g12v1")
+		if slices.ContainsFunc([]string{"code", "count", "on-ms", "off-ms", "operate-code"}, a.has) {
+			return nil, usagef("--code, --count, --on-ms, --off-ms and --operate-code are for g12v1")
 		}
 		if _, ok := analogTypes[kind]; !ok {
 			return nil, usagef("--type must be g12v1, g41v1, g41v2, g41v3 or g41v4")
@@ -560,6 +613,17 @@ func parseOperate(a args) (request, error) {
 		if cmd, ok = analogCommand(kind, index, value); !ok {
 			return nil, usagef("--value is out of the range of %s", kind)
 		}
+		opCmd = cmd
+		if a.has("operate-value") {
+			// Contract 1.6: an OPERATE that differs from its SELECT.
+			value, err := a.number("operate-value")
+			if err != nil {
+				return nil, err
+			}
+			if opCmd, ok = analogCommand(kind, index, value); !ok {
+				return nil, usagef("--operate-value is out of the range of %s", kind)
+			}
+		}
 	}
 	if a.has("broadcast") {
 		h := app.Indexed(cmd.GV, app.Object{Index: cmd.Index, Value: cmd.Value})
@@ -568,10 +632,12 @@ func parseOperate(a args) (request, error) {
 			return c.Broadcast(ctx, link.BroadcastOptionalConfirm, app.FuncDirectOperateNoAck, h)
 		}, nil
 	}
-	if mode == "operate" || delay > 0 {
-		// Contract 1.5: an OPERATE without its SELECT, or after a delay.
-		// Client.Operate sends both in one turn, so each is a request here.
+	if mode == "operate" || delay > 0 || a.has("operate-code") || a.has("operate-value") {
+		// Contract 1.5: an OPERATE without its SELECT, or after a delay;
+		// contract 1.6: one that differs from its SELECT. Client.Operate
+		// sends both in one turn, so each is a request here.
 		h := app.Indexed(cmd.GV, app.Object{Index: cmd.Index, Value: cmd.Value})
+		oh := app.Indexed(opCmd.GV, app.Object{Index: opCmd.Index, Value: opCmd.Value})
 		return func(ctx context.Context, c *client.Client, r *result) error {
 			if mode == "sbo" {
 				if err := controlStep(ctx, c, app.FuncSelect, h, r); err != nil {
@@ -583,7 +649,7 @@ func parseOperate(a args) (request, error) {
 					return ctx.Err()
 				}
 			}
-			return controlStep(ctx, c, app.FuncOperate, h, r)
+			return controlStep(ctx, c, app.FuncOperate, oh, r)
 		}, nil
 	}
 	return func(ctx context.Context, c *client.Client, r *result) error {
@@ -714,7 +780,7 @@ func runClient(argv []string) int {
 	}
 	flags := []string{"host", "port", "local-addr", "remote-addr", "connect-timeout-ms", "timeout-ms", "collect-ms", "keep-alive-ms"}
 	flags = append(append(flags, clientTransportFlags...), saFlags...)
-	switches := append(slices.Clone(clientTransportSwitches), "no-confirm")
+	switches := append(slices.Clone(clientTransportSwitches), "no-confirm", "sa-aggressive")
 	switch op {
 	case "file-get", "file-ls", "file-info", "file-delete":
 		flags = append(flags, "name", "file-user", "file-password")
@@ -730,9 +796,9 @@ func runClient(argv []string) int {
 	case "event-poll", "enable-unsolicited", "disable-unsolicited":
 		flags = append(flags, "classes")
 	case "read":
-		flags = append(flags, "group", "variation", "start", "stop")
+		flags = append(flags, "group", "variation", "start", "stop", "indexes")
 	case "operate":
-		flags = append(flags, "type", "index", "code", "count", "on-ms", "off-ms", "value", "mode", "operate-delay-ms")
+		flags = append(flags, "type", "index", "code", "count", "on-ms", "off-ms", "value", "mode", "operate-delay-ms", "operate-code", "operate-value")
 		switches = append(switches, "broadcast")
 	case "operate-multi":
 		flags = append(flags, "controls", "mode")
@@ -773,6 +839,9 @@ func runClient(argv []string) int {
 	}
 	if err == nil {
 		sec, err = parseSecurity(a)
+	}
+	if err == nil && a.has("sa-aggressive") && !sec.on {
+		err = usagef("--sa-aggressive needs --sa-update-key")
 	}
 	switch {
 	case err != nil:
@@ -852,7 +921,7 @@ func runClient(argv []string) int {
 		client.WithStream(stream.open),
 		client.WithLink(client.Link{Confirmed: a.has("link-confirms"), KeepAlive: ka}),
 	}
-	if op == "operate" && (a.str("mode", "") == "operate" || a.has("operate-delay-ms")) {
+	if op == "operate" && (a.str("mode", "") == "operate" || a.has("operate-delay-ms") || a.has("operate-code") || a.has("operate-value")) {
 		// Contract 1.5: nothing between the SELECT and the OPERATE, or the
 		// OPERATE is not the next request: no automatic clear of the
 		// restart bit after the SELECT's response.
@@ -868,6 +937,11 @@ func runClient(argv []string) int {
 	}
 	if sec.on {
 		opts = append(opts, client.WithSecureAuthentication(sec.user))
+		if a.has("sa-aggressive") {
+			// Contract 1.6: the critical requests in aggressive mode, once a
+			// challenge was answered since the last key change (7.5.3.3).
+			opts = append(opts, client.WithAggressiveMode())
+		}
 	}
 
 	var fail *failure

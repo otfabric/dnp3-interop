@@ -17,10 +17,12 @@ var (
 	saFlags         = []string{"sa-update-key", "sa-user", "sa-mac"}
 	statisticsFlags = []string{"sa-statistics-class", "sa-statistics-threshold"}
 	macAlgorithms   = []string{"hmac-sha1-4", "hmac-sha1-8", "hmac-sha1-10", "hmac-sha256-8", "hmac-sha256-16", "aes-gmac"}
-	// The MAC algorithms the self-tests exercise with this image. The
-	// library computes HMAC-SHA-1 truncated to 8 and 10 octets and
-	// HMAC-SHA-256 truncated to 8 too; no test runs them.
-	supportedMACs = []string{"hmac-sha256-16"}
+	// The MAC algorithms of this image: the library computes HMAC-SHA-1
+	// truncated to 8 and 10 octets and HMAC-SHA-256 truncated to 8 and 16
+	// (auth.go MAC). HMAC-SHA-1 truncated to 4 is for serial links only
+	// (IEEE 1815-2012 7.6.1.1.1), and AES-GMAC needs an IV the library
+	// does not take.
+	supportedMACs = []string{"hmac-sha1-8", "hmac-sha1-10", "hmac-sha256-8", "hmac-sha256-16"}
 	keyWrap       = []string{"aes-128", "aes-256"}
 )
 
@@ -42,6 +44,9 @@ type security struct {
 	user uint16
 	key  []byte
 	mac  uint8
+	// aggressive: the master sends critical requests in aggressive mode
+	// (contract 1.6, client --sa-aggressive).
+	aggressive bool
 }
 
 func parseSecurity(a args, server bool) (security, error) {
@@ -60,7 +65,7 @@ func parseSecurity(a args, server bool) (security, error) {
 		}
 	}
 	if !a.has("sa-update-key") {
-		for _, n := range []string{"sa-user", "sa-mac"} {
+		for _, n := range []string{"sa-user", "sa-mac", "sa-aggressive"} {
 			if a.has(n) {
 				return security{}, usagef("--%s needs --sa-update-key", n)
 			}
@@ -75,7 +80,7 @@ func parseSecurity(a args, server bool) (security, error) {
 	if err != nil {
 		return security{}, err
 	}
-	return security{on: true, user: user, key: key, mac: dnp3.MACByName(mac)}, nil
+	return security{on: true, user: user, key: key, mac: dnp3.MACByName(mac), aggressive: a.has("sa-aggressive")}, nil
 }
 
 // outstation is the association's secure authentication. The library
@@ -100,5 +105,5 @@ func (s security) master() (*dnp3.Auth, error) {
 	if !s.on {
 		return nil, nil
 	}
-	return dnp3.NewAuth(&dnp3.AuthConfig{User: s.user, UpdateKey: s.key, MAC: s.mac})
+	return dnp3.NewAuth(&dnp3.AuthConfig{User: s.user, UpdateKey: s.key, MAC: s.mac, AggressiveMode: s.aggressive})
 }

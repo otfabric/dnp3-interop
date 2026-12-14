@@ -73,12 +73,13 @@ make -f own/go-dnp3/Makefile image smoke interop features    # from the reposito
 
 ## What it cannot do
 
-Every feature of the contract (1.5) is declared `true`, with these limits in
+Every feature of the contract (1.6) is declared `true`, with these limits in
 what the capabilities list:
 
 - Secure authentication: no AES-GMAC (MAC algorithm 6), so `macAlgorithms`
-  leaves out `aes-gmac` and `--sa-mac aes-gmac` is a usage error. No
-  aggressive mode. One user per outstation.
+  leaves out `aes-gmac` and `--sa-mac aes-gmac` is a usage error. Aggressive
+  mode (contract 1.6): the master with `--sa-aggressive`, the outstation
+  always. One user per outstation.
 - Frozen event policy: `always` only. Since go-dnp3 v1.11.0 a freeze raises a
   frozen event for every frozen point with an event class, also when the value
   did not change (IEEE 1815-2012 11.9.5.2), and the library has no setting for

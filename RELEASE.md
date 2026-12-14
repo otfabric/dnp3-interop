@@ -29,6 +29,44 @@ manual workflow and no releases (`own/go-dnp3/README.md`).
 
 ---
 
+## v0.13.0
+
+**Date:** 2026-12-14
+**Previous release:** v0.12.5
+
+Container contract 1.6: aggressive mode, reads of listed indexes, an OPERATE that differs from its SELECT, and a fixture whose integrity poll takes several fragments. Fixture format 1.0 and the upstream pins and base images of v0.12.5 are unchanged. Every addition is optional, so an image of contract 1.5 runs under 1.6 with the new checks skipped.
+
+### Added
+
+- **Aggressive mode** (IEEE 1815-2012 7.5.3.3), `client --sa-aggressive`. The master sends its critical requests with g120v3 and a MAC (g120v9) once it has answered a challenge since the last session key change. The `auth` event has the field `aggressive`, and `secureAuthentication.aggressiveMode` is true where the image supports aggressive mode. cB-Sigma dnp3 and OT Fabric go-dnp3 support it in both roles. The DSC go-dnp3 outstation answers error 4 (aggressive mode not supported), and `[sa-aggressive]` checks that error.
+- **HMAC-SHA-1 in cB-Sigma dnp3.** `secureAuthentication.macAlgorithms` lists `hmac-sha1-8`, `hmac-sha1-10` and `hmac-sha256-8` besides `hmac-sha256-16`: the library computes all four. `[sa-sha1]` runs a control with HMAC-SHA-1 truncated to 10 octets (IEEE 1815-2012 7.6.1.1.1) between every pair whose images both list it.
+- **`read --indexes I,J,...`** reads the listed indexes with qualifier 0x17, or 0x28 when an index is above 255 (IEEE 1815-2012 4.2.2.7.3.2).
+  - `indexReadServer` (the outstation answers with exactly those points): opendnp3, DSC go-dnp3, cB-Sigma dnp3.
+  - `indexReadClient`: dnp3py, cB-Sigma dnp3, nfm-dnp3.
+  - nfm-dnp3 1.0.1 writes 0x28 with a one-octet count, so its read above index 255 is a known bug (`nfmdnp3-qualifier-28-index-read`).
+- **`operate --mode sbo --operate-code` / `--operate-value`** sends an OPERATE that differs from its SELECT. The outstation must answer NO_SELECT and carry nothing out (IEEE 1815-2012 4.4.4.3, Table 11-7). Feature `operateMismatchClient`: cB-Sigma dnp3.
+- **The `large` fixture.** It has 300 binary inputs and 600 analog inputs, so a class 0 response takes several fragments of 2048 octets (IEEE 1815-2012 4.3) and the indexes need two octets. `[large]` checks the integrity poll of several fragments and reads of ranges above 255, and `[index-read]` checks reads of listed indexes, against every outstation that serves the baseline fixtures. `ONLY=large make features` runs these checks alone.
+- The own image (`own/go-dnp3`) declares contract 1.6: `--sa-aggressive`, `read --indexes`, `--operate-code` and `--operate-value`.
+
+### Notes
+
+- Contract 1.6 adds nothing to the fixture format.
+- The capability document's `aggressiveMode` was false in every image before; it is now true in the cB-Sigma and own images.
+- Masters without a call for these requests declare the features false, with the reason in CAPABILITIES.md:
+  - opendnp3 and DSC go-dnp3: reads of listed indexes, a mismatched OPERATE.
+  - dnp3py: the outstation ignores the range of a read.
+
+### Migration
+
+None. Consumers that pin the images by digest move to the v0.13.0 digests of `manifest.json` to run the new checks.
+
+### Docs
+
+- CONTAINER_CONTRACT.md (1.6), CAPABILITIES.md, FIXTURES.md (the `large` fixture), own/go-dnp3/README.md.
+- SECURITY.md: v0.13.0 is the supported release.
+
+---
+
 ## v0.12.5
 
 **Date:** 2026-12-14

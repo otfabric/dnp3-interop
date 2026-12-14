@@ -221,6 +221,10 @@ func printCapabilities() int {
 			{"operateWithoutSelectClient", false},
 			{"noConfirmClient", false},
 			{"noUnsolicitedConfirmClient", false},
+			// Contract 1.6: the outstation reads the listed indexes
+			// (response.go forEachPointRun); the master reads ranges only.
+			{"indexReadServer", true},
+			{"indexReadClient", false},
 		}},
 		// A freeze always raises its event, by the library's design.
 		{"frozenEventPolicies", []string{"always"}},

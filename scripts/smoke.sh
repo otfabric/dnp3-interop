@@ -146,6 +146,13 @@ fi
 if ! jq -e '.features.operateWithoutSelectClient' <<<"${caps}" >/dev/null 2>&1; then
     expect_exit 2 "--mode operate, which the image does not declare" "${IMAGE}" client operate --host nowhere --type g41v1 --index 0 --value 1 --mode operate
 fi
+if jq -e '.features.indexReadClient' <<<"${caps}" >/dev/null 2>&1; then
+    expect_exit 2 "read --indexes with --start" "${IMAGE}" client read --host nowhere --group 1 --variation 0 --indexes 1 --start 0 --stop 1
+    expect_exit 2 "read --indexes with an index above 65535" "${IMAGE}" client read --host nowhere --group 1 --variation 0 --indexes 65536
+fi
+if jq -e '.secureAuthentication.aggressiveMode' <<<"${caps}" >/dev/null 2>&1; then
+    expect_exit 2 "--sa-aggressive without --sa-update-key" "${IMAGE}" client operate --host nowhere --type g12v1 --index 0 --code LATCH_ON --sa-aggressive
+fi
 if jq -e '.features.activateConfigClient' <<<"${caps}" >/dev/null 2>&1; then
     expect_exit 2 "manage --spec without activate-config" "${IMAGE}" client manage --host nowhere --function save-configuration --spec a
 fi

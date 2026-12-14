@@ -18,6 +18,8 @@
 #           every master; (contract 1.3) appending to a file, and an
 #           outstation that requires AUTHENTICATE_FILE: refusal without
 #           credentials and with a wrong password, reads and writes with them
+#   sa-aggressive, sa-sha1 (contract 1.6) aggressive mode after a
+#           challenged SELECT, and HMAC-SHA-1 truncated to 10 octets
 #   sa      secure authentication: reads and controls with the shared update
 #           key, the server's auth events, refusal of a wrong key, of a wrong
 #           user and of a master without authentication
@@ -51,6 +53,10 @@
 #   points  (contract 1.2) the extended fixture: frozen analog inputs (g31),
 #           command events of the outputs (g13, g43) with the status of the
 #           control, and a time and interval object (g50v4)
+#   large   the large fixture: an integrity poll whose class 0 response
+#           takes several fragments of 2048 octets (IEEE 1815-2012 4.3,
+#           Rules 5 to 10) returns every point, and reads of ranges above
+#           index 255 (2-octet start and stop, 4.2.2.7.3) return theirs
 #   counters (contract 1.4) the counters fixture: counters that really change
 #           (counter-increment), their events, the frozen values, frozen
 #           counter events with their real time (g23v5, g23v6), and, for each
@@ -69,8 +75,8 @@
 #              them to results.json, interop-result-v1),
 #              EXTRA_KNOWN_BUGS (a further table of known bugs in the format
 #              of tests/known-bugs.tsv, for an image outside the release),
-#              ONLY=counters (runs the counters checks alone, for working on
-#              them; a release runs everything).
+#              ONLY=counters or ONLY=large (runs those checks alone, for
+#              working on them; a release runs everything).
 
 set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -104,6 +110,10 @@ CLIENT_TLS=(--tls --tls-ca /pki/ca.pem --tls-cert /pki/client.pem --tls-key /pki
 SA_KEY=000102030405060708090a0b0c0d0e0f
 SA=(--sa-update-key "${SA_KEY}" --sa-user 3)
 SA_KEY_256=000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f
+# aggressive <adapter>: the adapter's secure authentication has aggressive mode.
+aggressive() { jq -e '.secureAuthentication.aggressiveMode == true' "${WORK}/caps-$1.json" >/dev/null 2>&1; }
+# mac <adapter> <algorithm>: the adapter's secure authentication has the MAC algorithm.
+mac() { jq -e --arg m "$2" '.secureAuthentication.macAlgorithms // [] | index($m) != null' "${WORK}/caps-$1.json" >/dev/null 2>&1; }
 # key_wrap <adapter> <algorithm>: the adapter's secure authentication has the key wrap.
 key_wrap() { jq -e --arg k "$2" '.secureAuthentication.keyWrapAlgorithms // [] | index($k) != null' "${WORK}/caps-$1.json" >/dev/null 2>&1; }
 
@@ -729,6 +739,32 @@ coverage() {
         skip "${pair}: OPERATE without a SELECT (needs client:operateWithoutSelectClient,server:selectBeforeOperate)"
     fi
 
+    # ---- an OPERATE that differs from its SELECT (contract 1.6) ----
+    # The OPERATE must match the SELECT octet for octet; one that does not
+    # matches no SELECT and is answered NO_SELECT (IEEE 1815-2012 4.4.4.3,
+    # Table 11-7).
+    if has "${client}" operateMismatchClient && has "${server}" selectBeforeOperate; then
+        name="gm-${server}-${RUN_ID}"
+        start "${server}" "${name}" -- --fixture "${CONTROLS}"
+        if wait_ready "${name}"; then
+            doc=$(client "${client}" -- operate --type g12v1 --index 0 --code LATCH_ON --operate-code LATCH_OFF --mode sbo --host "${name}")
+            at_pair "coverage.operate-differs-from-select" "${pair}"
+            check "${pair}: [select] an OPERATE with another code than its SELECT" "ok=false error=command-failed NO_SELECT" \
+                "$(outcome "${doc}") $(jq -r '.commandStatus' <<<"${doc}" 2>/dev/null)"
+            doc=$(client "${client}" -- operate --type g41v1 --index 0 --value 9 --operate-value 10 --mode sbo --host "${name}")
+            at_pair "coverage.analog-operate-differs-from-select" "${pair}"
+            check "${pair}: [select] an analog OPERATE with another value than its SELECT" "ok=false error=command-failed NO_SELECT" \
+                "$(outcome "${doc}") $(jq -r '.commandStatus' <<<"${doc}" 2>/dev/null)"
+            at_pair "coverage.operate-differing-from-select-is-not-carried-out" "${pair}"
+            check "${pair}: [select] neither control is carried out" "false 0" \
+                "$(at_index "$(client "${client}" -- read --group 10 --variation 0 --start 0 --stop 0 --host "${name}")" 10 0) $(at_index "$(client "${client}" -- read --group 40 --variation 0 --start 0 --stop 0 --host "${name}")" 40 0)"
+        fi
+        stop_server "${name}"
+    else
+        at_pair "skipped.operate-differs-from-select" "${pair}"
+        skip "${pair}: OPERATE that differs from its SELECT (needs client:operateMismatchClient,server:selectBeforeOperate)"
+    fi
+
     # ---- events the master does not confirm (contract 1.0, 1.5) ----
     if has "${client}" noConfirmClient; then
         name="gk-${server}-${RUN_ID}"
@@ -930,6 +966,81 @@ coverage() {
     fi
 }
 
+# ---- a response of several fragments, 2-octet indexes (the large fixture) ----
+LARGE_FIXTURE="${ROOT}/fixtures/large/fixture.json"
+# large_objects <document> [first] [last]: the binary and analog inputs of a
+# document, or of the large fixture with <document> "-", as "g30:299=-10",
+# sorted, whatever variation the outstation chose; with first and last only
+# the indexes between them.
+large_objects() {
+    local filter="[.objects[]? | select((.group == 1 or .group == 30) and .index >= \$first and .index <= \$last)
+        | \"g\\(.group):\\(.index)=\\(.value|tostring)\"] | sort | join(\" \")"
+    if [[ "$1" == - ]]; then
+        jq -r --argjson first "${2:-0}" --argjson last "${3:-65535}" \
+            '{objects: ([.binaryInputs[] | {group: 1, index, value}] + [.analogInputs[] | {group: 30, index, value}])} | '"${filter}" \
+            "${LARGE_FIXTURE}"
+    else
+        jq -r --argjson first "${2:-0}" --argjson last "${3:-65535}" "${filter}" <<<"$1" 2>/dev/null
+    fi
+}
+
+# large_index_objects <group> <index>...: the points of the large fixture
+# with the group and indexes, as large_objects prints them.
+large_index_objects() {
+    local g="$1"; shift
+    large_objects - | tr ' ' '\n' | grep -E "^g${g}:($(IFS='|'; echo "$*"))=" | paste -sd' ' -
+}
+
+# large_checks <client> <server> <pair>: an integrity poll of the large
+# fixture, whose class 0 response takes more than one fragment of 2048
+# octets (IEEE 1815-2012 4.3, Rules 5 to 10), returns every point, and
+# reads of ranges above index 255 (2-octet start and stop, 4.2.2.7.3)
+# return those points.
+large_checks() {
+    local client="$1" server="$2" pair="$3" name doc
+    if ! serves_baseline "${server}"; then
+        at_pair "skipped.large" "${pair}"
+        skip "${pair}: [large] the large fixture (the server serves only its own fixture)"
+        return
+    fi
+    name="fl-${server}-${RUN_ID}"
+    start "${server}" "${name}" -- --fixture /fixtures/large/fixture.json
+    if wait_ready "${name}"; then
+        doc=$(client "${client}" -- integrity-poll --host "${name}" --timeout-ms 10000)
+        at_pair "large.integrity-poll-of-several-fragments-returns-every-point" "${pair}"
+        check "${pair}: [large] an integrity poll of several fragments returns every point" \
+            "$(large_objects -)" "$(large_objects "${doc}")"
+        doc=$(client "${client}" -- read --group 30 --variation 0 --start 250 --stop 599 --host "${name}" --timeout-ms 10000)
+        at_pair "large.read-of-analog-inputs-250-to-599" "${pair}"
+        check "${pair}: [large] a read of analog inputs 250 to 599 returns them" \
+            "$(large_objects - 250 599 | tr ' ' '\n' | grep '^g30:' | paste -sd' ' -)" "$(large_objects "${doc}" 250 599)"
+        doc=$(client "${client}" -- read --group 1 --variation 0 --start 256 --stop 299 --host "${name}" --timeout-ms 10000)
+        at_pair "large.read-of-binary-inputs-256-to-299" "${pair}"
+        check "${pair}: [large] a read of binary inputs 256 to 299 returns them" \
+            "$(large_objects - 256 299 | tr ' ' '\n' | grep '^g1:' | paste -sd' ' -)" "$(large_objects "${doc}" 256 299)"
+        # A read of listed indexes (contract 1.6, IEEE 1815-2012 4.2.2.7.3.2):
+        # qualifier 0x17 for indexes up to 255, 0x28 above. Only the listed
+        # points come back.
+        if has "${server}" indexReadServer && has "${client}" indexReadClient; then
+            doc=$(client "${client}" -- read --group 30 --variation 0 --indexes 3,17,200 --host "${name}")
+            at_pair "index-read.one-octet-indexes" "${pair}"
+            check "${pair}: [index-read] a read of analog inputs 3, 17 and 200 (qualifier 0x17) returns them" \
+                "$(large_index_objects 30 3 17 200)" "$(large_objects "${doc}")"
+            doc=$(client "${client}" -- read --group 1 --variation 0 --indexes 0,256,299 --host "${name}")
+            at_pair "index-read.two-octet-indexes" "${pair}"
+            check "${pair}: [index-read] a read of binary inputs 0, 256 and 299 (qualifier 0x28) returns them" \
+                "$(large_index_objects 1 0 256 299)" "$(large_objects "${doc}")"
+        else
+            at_pair "skipped.index-read" "${pair}"
+            skip "${pair}: [index-read] read by index list (needs server:indexReadServer,client:indexReadClient)"
+        fi
+    else
+        at_pair "large.server-start" "${pair}"
+        fail "${pair}: [large] server did not start"
+    fi
+    stop_server "${name}"
+}
+
 suite() {
     local server="$1" k="$2" client pair name doc host run ip_server ip_client
     PASS=0 FAIL=0 SKIPPED=0 KNOWN=0
@@ -941,6 +1052,8 @@ suite() {
     for client in "${ADAPTERS[@]}"; do
         has_role "${client}" client || continue
         pair="${client}->${server}"
+        if [[ -z "${ONLY:-}" || "${ONLY}" == large ]]; then large_checks "${client}" "${server}" "${pair}"; fi
+        [[ "${ONLY:-}" == large ]] && continue
         counter_checks "${client}" "${server}" "${pair}"
         [[ "${ONLY:-}" == counters ]] && continue
 
@@ -1748,6 +1861,64 @@ suite() {
         else
             at_pair "skipped.secure-authentication-aes-256" "${pair}"
             skip "${pair}: secure authentication with AES-256 (needs keyWrapAlgorithms aes-256 on both)"
+        fi
+
+        # ---- aggressive mode (contract 1.6, IEEE 1815-2012 7.5.3.3) ----
+        # A SELECT, challenged, then its OPERATE, which the master sends in
+        # aggressive mode once a challenge has been answered since the key
+        # change: with the MAC in the request, no challenge.
+        if has "${server}" secureAuthentication && has "${client}" secureAuthentication && aggressive "${client}"; then
+            name="fg-${server}-${RUN_ID}"
+            start "${server}" "${name}" -- "${SA[@]}"
+            if wait_ready "${name}"; then
+                doc=$(client "${client}" -- operate --type g12v1 --index 0 --code LATCH_ON --mode sbo --host "${name}" "${SA[@]}" --sa-aggressive)
+                if aggressive "${server}"; then
+                    at_pair "sa-aggressive.operate-in-aggressive-mode" "${pair}"
+                    check "${pair}: [sa-aggressive] a select and operate in aggressive mode" "ok=true error=-" "$(outcome "${doc}")"
+                    wait_log "${name}" '.event == "auth" and .function == 4'
+                    at_pair "sa-aggressive.outstation-authenticated-the-operate-in-aggressive-mode" "${pair}"
+                    check "${pair}: [sa-aggressive] the outstation authenticated the operate in aggressive mode" "true" \
+                        "$(docker logs "${name}" 2>/dev/null | jq -s 'any(.[]; .event == "auth" and .function == 4 and .aggressive == true)')"
+                else
+                    wait_log "${name}" '.event == "auth-error" and .code == 4'
+                    at_pair "sa-aggressive.outstation-without-it-answers-error-4" "${pair}"
+                    check "${pair}: [sa-aggressive] an outstation without aggressive mode answers error 4" "true" \
+                        "$(docker logs "${name}" 2>/dev/null | jq -s 'any(.[]; .event == "auth-error" and .code == 4)')"
+                fi
+            else
+                at_pair "sa-aggressive.server-start" "${pair}"
+                fail "${pair}: [sa-aggressive] server did not start"
+            fi
+            stop_server "${name}"
+        else
+            at_pair "skipped.secure-authentication-aggressive-mode" "${pair}"
+            skip "${pair}: aggressive mode (needs server:secureAuthentication,client:aggressiveMode)"
+        fi
+
+        # ---- HMAC-SHA-1 (contract 1.6, IEEE 1815-2012 7.6.1.1.1) ----
+        # The outstation's challenges name HMAC-SHA-1 truncated to 10
+        # octets, the algorithm the standard requires over TCP, and the
+        # master's replies use it.
+        if has "${server}" secureAuthentication && has "${client}" secureAuthentication \
+            && mac "${server}" hmac-sha1-10 && mac "${client}" hmac-sha1-10; then
+            name="fh-${server}-${RUN_ID}"
+            start "${server}" "${name}" -- "${SA[@]}" --sa-mac hmac-sha1-10
+            if wait_ready "${name}"; then
+                doc=$(client "${client}" -- operate --type g12v1 --index 0 --code LATCH_ON --host "${name}" "${SA[@]}" --sa-mac hmac-sha1-10)
+                at_pair "sa-sha1.operate" "${pair}"
+                check "${pair}: [sa-sha1] a control authenticated with HMAC-SHA-1" "ok=true error=-" "$(outcome "${doc}")"
+                wait_log "${name}" '.event == "auth" and .function == 5'
+                at_pair "sa-sha1.outstation-authenticated-the-control" "${pair}"
+                check "${pair}: [sa-sha1] the outstation authenticated the control" "true" \
+                    "$(docker logs "${name}" 2>/dev/null | jq -s 'any(.[]; .event == "auth" and .function == 5)')"
+            else
+                at_pair "sa-sha1.server-start" "${pair}"
+                fail "${pair}: [sa-sha1] server did not start"
+            fi
+            stop_server "${name}"
+        else
+            at_pair "skipped.secure-authentication-sha1" "${pair}"
+            skip "${pair}: HMAC-SHA-1 (needs macAlgorithms hmac-sha1-10 on both)"
         fi
     done
 

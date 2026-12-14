@@ -95,6 +95,8 @@ type station struct {
 	mu       sync.Mutex
 	controls int // controls of the current request (maxControlsPerRequest)
 	authUser *uint16
+	// authAggressive: authUser's request came in aggressive mode.
+	authAggressive bool
 }
 
 // ---- the library's Handler ----
@@ -247,12 +249,12 @@ func (s *station) DataSetWritten(context.Context, dnp3.DataSet) {}
 func (s *station) filter(req dnp3.Fragment) dnp3.IIN {
 	s.mu.Lock()
 	s.controls = 0
-	user := s.authUser
-	s.authUser = nil
+	user, aggressive := s.authUser, s.authAggressive
+	s.authUser, s.authAggressive = nil, false
 	s.mu.Unlock()
 	iin := s.refuse(req)
 	if iin == 0 && user != nil {
-		emit(object{{"event", "auth"}, {"user", *user}, {"function", req.Func}})
+		emit(object{{"event", "auth"}, {"user", *user}, {"function", req.Func}, {"aggressive", aggressive}})
 	}
 	return iin
 }

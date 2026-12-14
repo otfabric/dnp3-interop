@@ -191,6 +191,11 @@ func printCapabilities() int {
 		{"operateWithoutSelectClient", true},
 		{"noConfirmClient", false},
 		{"noUnsolicitedConfirmClient", false},
+		// Contract 1.6. The outstation answers a READ by index list
+		// (outstation.go, the 0x17 and 0x28 read headers).
+		{"indexReadServer", true},
+		{"indexReadClient", true},
+		{"operateMismatchClient", true},
 	}
 	emit(object{
 		{"schemaVersion", schemaVersion},
@@ -219,7 +224,7 @@ func printCapabilities() int {
 			{"macAlgorithms", supportedMACs},
 			{"keyWrapAlgorithms", keyWrap},
 			{"criticalFunctions", criticalFunctions()},
-			{"aggressiveMode", false},
+			{"aggressiveMode", true},
 		}},
 	})
 	return exitOK

@@ -178,7 +178,12 @@ int print_capabilities()
           {"operateDelayClient", false},
           {"operateWithoutSelectClient", false},
           {"noConfirmClient", false},
-          {"noUnsolicitedConfirmClient", false}}},
+          {"noUnsolicitedConfirmClient", false},
+          // Contract 1.6: the outstation selects the listed indexes of a
+          // read (ReadHandler, SelectIndices); the master's Header has no
+          // index list.
+          {"indexReadServer", true},
+          {"indexReadClient", false}}},
         // The library's freeze detects events: no setting forces one.
         {"frozenEventPolicies", {"on-change"}},
         // Every event stays buffered until confirmed.

@@ -110,7 +110,7 @@ func (m *serverEvents) OnFragmentSent(_ net.Addr, f *app.Fragment, _ int) {
 // is executed.
 func (m *serverEvents) security(e server.SecurityEvent) {
 	if e.Kind == server.EventAuthentication && e.Err == nil {
-		emit(object{{"event", "auth"}, {"user", e.User}, {"function", uint8(e.Function)}})
+		emit(object{{"event", "auth"}, {"user", e.User}, {"function", uint8(e.Function)}, {"aggressive", e.Aggressive}})
 	}
 }
 
