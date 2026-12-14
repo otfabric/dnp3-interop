@@ -709,7 +709,7 @@ with `rejected` otherwise. Feature `activateConfigClient`. An outstation with
 delay), answers g91v1 and reports it with the `manage` event, `function` 31.
 An outstation without it refuses ACTIVATE_CONFIG with an IIN2 error and no
 `manage` event: opendnp3 and dnp3py with NO_FUNC_CODE_SUPPORT. (Without an
-ActivateConfig handler, DSC go-dnp3 v0.8.2 hands 31 to the management handler
+ActivateConfig handler, DSC go-dnp3 v0.9.1 hands 31 to the management handler
 of 15..19, which refuses it with PARAMETER_ERROR: `outstation/services.go`.)
 
 ## Broadcast
