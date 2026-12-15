@@ -16,6 +16,7 @@ and changes only with the major version.
 | 1.3 | [Device attributes](#device-attributes) (group 0): the `attributes` fixture, `attribute-read`, `attribute-write`, the `attribute-write` event; [several controls in one request](#several-controls-in-one-request): `operate-multi`, `commandStatuses`, the fixture's `maxControlsPerRequest`; [freeze at time and analog freeze](#freeze-at-time-and-analog-freeze): `freeze --at`, `--interval-ms`, `--group`; [analog deadbands](#analog-deadbands) (group 34): `deadband-write`, group 34 in object documents; [file append and authentication](#file-append-and-authentication): `file-put --append`, `file-authenticate`, `--file-user`, `--file-password`; [event buffer overflow](#event-buffer-overflow): the fixture's `eventBufferSize`, the `events` fixture; [link layer](#link-layer): `--link-confirms`, `--keep-alive-ms`, the `link-status` event; [broadcast](#broadcast): `operate --broadcast`, the `broadcast` event; [management functions](#management-functions): `manage`, the `manage` event; [several outstations](#several-outstations): `server --outstations`; additions |
 | 1.4 | [Counters that change](#counters-that-change): the `counter-increment` command, `server --control-socket`, `server --frozen-event-policy`, the `counters` fixture, the capability fields `frozenEventPolicies`, `frozenEventRetention` and `unsupportedReasons`, the features `counterIncrementServer`, `frozenCounterEventsServer`, `frozenCounterEventTimeClient`; additions |
 | 1.5 | [Timers a master can provoke](#timers-a-master-can-provoke): `operate --operate-delay-ms`, `operate --mode operate`, `monitor --no-unsolicited-confirm` and `unsolicitedFragments`, the client switch `--no-confirm`, the features `operateDelayClient`, `operateWithoutSelectClient`, `noUnsolicitedConfirmClient` and `noConfirmClient`; the fixture field `pulse`; the attribute types `float`, `octetString`, `bitString` and `time` in fixtures and `attribute-write`; [ACTIVATE_CONFIG](#management-functions): `manage --function activate-config --spec`, the features `activateConfigServer` and `activateConfigClient`; additions |
+| 1.6 | [Aggressive mode](#aggressive-mode): `client --sa-aggressive`, the field `aggressive` of the `auth` event, `secureAuthentication.aggressiveMode` true for an image that has it; `read --indexes` and the features `indexReadServer` and `indexReadClient`; `operate --operate-code` and `--operate-value` and the feature `operateMismatchClient`; the `large` fixture; additions |
 
 Not every adapter has every operation or event. What an image lacks it says
 in [`print-capabilities`](#print-capabilities), and an operation it does not
@@ -217,7 +218,7 @@ does not do it leaves the bit set.
 |-----------|-------|-------|---------------|
 | `integrity-poll` | | READ g60v2, g60v3, g60v4, g60v1 (classes 1, 2, 3, 0) | The response arrived without a [request error](#request-errors) |
 | `event-poll` | `--classes L` (`1,2,3`) | READ of the listed event classes (g60v2..v4) | As `integrity-poll` |
-| `read` | `--group G --variation V` (required), `--start N --stop N` | READ of one header: start-stop range when `--start` and `--stop` are given, all objects (qualifier 0x06) otherwise. Variation 0 asks for the outstation's default | As `integrity-poll`. All objects of a group other than 60 only with the feature `readAllObjectsClient` |
+| `read` | `--group G --variation V` (required), `--start N --stop N`, 1.6: `--indexes I,J,...` | READ of one header: start-stop range when `--start` and `--stop` are given; with `--indexes` (1 to 255 indexes, not with `--start`), the listed indexes with an index-prefixed qualifier, 0x17 when every index fits one octet and 0x28 otherwise (IEEE 1815-2012 4.2.2.7.3.2), feature `indexReadClient`; all objects (qualifier 0x06) otherwise. Variation 0 asks for the outstation's default | As `integrity-poll`. All objects of a group other than 60 only with the feature `readAllObjectsClient` |
 | `operate` | see below | A control, see below | The outstation echoed the control with status SUCCESS |
 | `time-sync` | `--procedure P` (`lan`) | `lan`: RECORD CURRENT TIME, then WRITE g50v3. `non-lan`: DELAY MEASURE, then WRITE g50v1 | Both requests were answered without a request error |
 | `restart` | `--type T` (`cold`) | COLD RESTART or WARM RESTART | The outstation answered with the delay (g52v1 or g52v2). `restartDelayMs` only with the feature `restartDelayClient`, null otherwise |
@@ -557,9 +558,9 @@ image has. The master and the outstation share a user number and that user's
 Status Request g120v4, Session Key Status g120v5, Session Key Change g120v6)
 before its first request and whenever they expire. The outstation then
 challenges (g120v1) every critical request, and the master answers with a
-MAC (g120v2) over the challenge and the request. Aggressive mode, remote key
-management (g120v8, v10-v15) and authentication of unsolicited responses are
-not in the contract.
+MAC (g120v2) over the challenge and the request. Remote key management
+(g120v8, v10-v15) and authentication of unsolicited responses are not in the
+contract; aggressive mode is, since 1.6 ([below](#aggressive-mode)).
 
 | Flag | Default | Meaning |
 |------|---------|---------|
@@ -580,11 +581,28 @@ Server events:
 
 | `event` | Fields | When |
 |---------|--------|------|
-| `auth` | `user`, `function` (the function code of the request, a number) | A critical request was authenticated and is executed |
+| `auth` | `user`, `function` (the function code of the request, a number); 1.6: `aggressive` (true when the request came in aggressive mode) | A critical request was authenticated and is executed |
 | `auth-error` | `user`, `code` (the error code of the g120v7 object, a number: 1 authentication failed, 4 aggressive mode not supported, 5 MAC algorithm not supported, 6 key wrap algorithm not supported, 7 authorization failed, 8 update key change method not permitted, 9 invalid signature, 10 invalid certification, 11 unknown user, 12 maximum session key status requests exceeded) | The outstation sent an authentication error |
 
 The master's error is `auth-failed` when the outstation refused its
 authentication or a session key change failed.
+
+### Aggressive mode
+
+*Contract 1.6.* With `client --sa-aggressive` (and `--sa-update-key`) the
+master sends its critical requests in aggressive mode (IEEE 1815-2012
+7.5.3.3): the request carries g120v3 and a MAC (g120v9) over the last
+challenge and the request itself, and the outstation executes it without
+challenging. A master uses aggressive mode only once it has answered a
+challenge since the last session key change, so the first critical request
+after a key change is still challenged. An image whose master can do this has
+`secureAuthentication.aggressiveMode` true; `--sa-aggressive` is a usage
+error in one that has not. An image's outstation with `aggressiveMode` true
+accepts aggressive mode requests and reports them with `auth` and
+`aggressive` true. One with it false must discard an aggressive mode request
+and answer error 4, Aggressive Mode Not Supported (`auth-error` `code` 4; IEEE
+1815-2012 Table 7-8, row 20); `[sa-aggressive]` checks that. Every `auth`
+event of an image with `aggressiveMode` false has `aggressive` false.
 
 ### Security statistics
 
@@ -788,6 +806,7 @@ a well-behaved master does not, so a master that can do it says so:
 |-------|------|---------|
 | client | `operate --mode sbo --operate-delay-ms N` | Wait N ms after a successful SELECT before the OPERATE. Against `server --select-timeout-ms` below N the outstation answers the OPERATE with TIMEOUT (the select expired) and carries nothing out: the operation fails with `command-failed`, `commandStatus` `TIMEOUT`. Feature `operateDelayClient` |
 | client | `operate --mode operate` | Send the OPERATE without a SELECT. The outstation answers NO_SELECT and carries nothing out: the operation fails with `command-failed`, `commandStatus` `NO_SELECT`. Feature `operateWithoutSelectClient`; without it, exit 2 |
+| client | `operate --mode sbo --operate-code CODE` (g12v1) or `--operate-value V` (g41) | 1.6: the OPERATE carries another control code or value than its SELECT. It matches no SELECT, so the outstation answers NO_SELECT and carries nothing out (IEEE 1815-2012 4.4.4.3, Table 11-7): the operation fails with `command-failed`, `commandStatus` `NO_SELECT`. Feature `operateMismatchClient` |
 | client | `monitor --no-unsolicited-confirm` | Confirm no unsolicited response, so the outstation sends it again after `server --confirm-timeout-ms`; the result's `unsolicitedFragments` counts every unsolicited fragment that arrived, repeats included. Not with `--no-confirm`. Feature `noUnsolicitedConfirmClient` |
 | client | `--no-confirm` | Confirm no solicited response. The outstation keeps the events it sent; the next poll gets them again. Unsolicited responses are still confirmed: an outstation may answer no request until its null unsolicited response at start is confirmed. A response with more fragments stalls without a confirm, so it is meant for single-fragment responses. Feature `noConfirmClient` |
 

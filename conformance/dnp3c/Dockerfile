@@ -30,9 +30,15 @@ COPY conformance/dnp3c/pom.xml ./
 # runner is retried by the resolver (bounded request timeout), and the
 # resolution and packaging steps are each tried three times; a real failure (a missing
 # artifact, a checksum mismatch) fails all three.
+#
+# The goal is named by its full coordinates (the version pom.xml pins): the
+# short form "dependency:go-offline" first resolves the prefix through the
+# plugin group metadata on Maven Central, and when that one fetch fails Maven
+# answers "No plugin found for prefix 'dependency'" on every attempt
+# (go-dnp3 PR #96, 2026-12-14).
 ENV MAVEN_ARGS="-B -C -Daether.connector.connectTimeout=30000 -Daether.connector.requestTimeout=120000 -Daether.connector.http.retryHandler.count=5"
 RUN for attempt in 1 2 3; do \
-        mvn -q -Ddnp3c.version=${DNP3C_VERSION} dependency:go-offline && exit 0; \
+        mvn -q -Ddnp3c.version=${DNP3C_VERSION} org.apache.maven.plugins:maven-dependency-plugin:3.8.1:go-offline && exit 0; \
         echo "dependency:go-offline: attempt ${attempt} failed" >&2; sleep 20; \
     done; exit 1
 COPY conformance/dnp3c/src ./src

@@ -433,6 +433,21 @@ start, no unsolicited responses.
 | frozen analog input | 1 | 49.5 | 0 | g31v7 (float), flags ONLINE, OVER_RANGE |
 | time and interval | 0 | 2026-01-01T00:00:00.000Z, every 15 minutes (units 3) | | g50v4 |
 
+## The large fixture
+
+`fixtures/large/fixture.json`: outstation 1024, master 1, NEED_TIME at
+start, no events. 300 binary inputs at indexes 0..299, true where the index
+is a multiple of 3, and 600 analog inputs at indexes 0..599 with the value
+10 × index − 3000, static variation g30v1. The indexes run from 0 without
+gaps, so that every outstation that serves the baseline serves it.
+
+Its class 0 response is about 3 kB: it does not fit one fragment of 2048
+octets, the size every adapter uses, so an integrity poll takes several
+fragments (IEEE 1815-2012 4.3, Rules 5 to 10, pp. 38-39), and its indexes
+above 255 take 2-octet ranges (4.2.2.7.3, pp. 32-34). `scripts/features.sh`
+(`[large]`) polls it and reads the analog inputs 250..599 and the binary
+inputs 256..299 with every master.
+
 ## Adding a fixture
 
 1. Create `fixtures/<name>/fixture.json`; `name` must equal the directory.

@@ -485,6 +485,29 @@ def start_stop(group, variation, start, stop):
     return block(group, variation, RangeCode.UINT16_START_STOP, struct.pack("<HH", start, stop))
 
 
+def parse_indexes(text):
+    """read --indexes (contract 1.6): 1 to 255 point indexes, 0..65535 each."""
+    parts = text.split(",") if text else []
+    if not 1 <= len(parts) <= 255:
+        raise UsageError("--indexes must list 1 to 255 indexes")
+    out = []
+    for p in parts:
+        p = p.strip()
+        if not p.isdigit() or int(p) > 65535:
+            raise UsageError(f"--indexes: '{p}' is not an index 0..65535")
+        out.append(int(p))
+    return out
+
+
+def index_list(group, variation, indexes):
+    """A READ of the listed indexes: qualifier 0x17 when every index fits one
+    octet, 0x28 otherwise (IEEE 1815-2012 4.2.2.7.3.2)."""
+    if max(indexes) <= 0xFF:
+        return block(group, variation, RangeCode.UINT8_COUNT, bytes([len(indexes)] + indexes), PrefixCode.UINT8_INDEX)
+    data = struct.pack("<H", len(indexes)) + b"".join(struct.pack("<H", x) for x in indexes)
+    return block(group, variation, RangeCode.UINT16_COUNT, data, PrefixCode.UINT16_INDEX)
+
+
 def count_one(group, variation, payload):
     """One object with no index: the time objects."""
     return block(group, variation, RangeCode.UINT8_COUNT, b"\x01" + payload)
@@ -550,7 +573,11 @@ def parse_operation(op, a):
         g, v = a.required_integer("group", 0, 255), a.required_integer("variation", 0, 255)
         if a.has("start") != a.has("stop"):
             raise UsageError("--start and --stop go together")
-        if a.has("start"):
+        if a.has("indexes"):
+            if a.has("start"):
+                raise UsageError("--indexes does not go with --start and --stop")
+            header = index_list(g, v, parse_indexes(a.str("indexes", "")))
+        elif a.has("start"):
             start, stop = a.integer("start", 0, 0, 65535), a.integer("stop", 0, 0, 65535)
             if start > stop:
                 raise UsageError("--start is larger than --stop")
@@ -1387,7 +1414,7 @@ def client_main(argv):
     switches = {"listen", "no-confirm", "no-unsolicited-confirm"}
     flags |= {
         "event-poll": {"classes"}, "enable-unsolicited": {"classes"}, "disable-unsolicited": {"classes"},
-        "read": {"group", "variation", "start", "stop"},
+        "read": {"group", "variation", "start", "stop", "indexes"},
         "operate": {"type", "index", "code", "count", "on-ms", "off-ms", "value", "mode", "operate-delay-ms"},
         "operate-multi": {"controls", "mode"},
         "time-sync": {"procedure"}, "restart": {"type"}, "assign-class": {"class", "group", "start", "stop"},
@@ -2154,10 +2181,15 @@ def print_capabilities():
             "operateWithoutSelectClient": True,
             "noConfirmClient": True,
             "noUnsolicitedConfirmClient": True,
+            # Contract 1.6.
+            "indexReadServer": False,
+            "indexReadClient": True,
         },
         # Contract 1.4: it raises no frozen counter events, so it has no policy.
         "frozenEventPolicies": [],
         "unsupportedReasons": {
+            "indexReadServer": "dnp3py's outstation ignores the range of a read: every point of the type comes "
+                               "back (tests/known-bugs.tsv dnp3py-read-range-ignored)",
             "frozenCounterEventsServer": "dnp3py's outstation has no frozen counter event: its encoder would report "
                                          "one as a counter event of group 22, and the fixture rules refuse a class "
                                          "on a frozen counter",

@@ -24,6 +24,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/otfabric/go-dnp3/app"
 )
 
 // The repository's fixtures are not in the build stage, so these tests carry
@@ -317,6 +319,16 @@ func TestUsageErrors(t *testing.T) {
 		{"client", "integrity-poll", "--host", "h", "--no-unsolicited-confirm"},
 		{"client", "manage", "--host", "h", "--function", "save-configuration", "--spec", "a"},
 		{"client", "operate", "--host", "h", "--type", "g41v1", "--index", "0", "--value", "1", "--operate-delay-ms", "10"},
+		{"client", "read", "--host", "h", "--group", "1", "--variation", "0", "--indexes", "1", "--start", "0", "--stop", "1"},
+		{"client", "read", "--host", "h", "--group", "1", "--variation", "0", "--indexes", "65536"},
+		{"client", "read", "--host", "h", "--group", "1", "--variation", "0", "--indexes", "1,,2"},
+		{"client", "read", "--host", "h", "--group", "1", "--variation", "0", "--indexes", ""},
+		{"client", "operate", "--host", "h", "--type", "g12v1", "--index", "0", "--code", "LATCH_ON", "--sa-aggressive"},
+		{"client", "operate", "--host", "h", "--type", "g12v1", "--index", "0", "--code", "LATCH_ON", "--operate-code", "LATCH_OFF"},
+		{"client", "operate", "--host", "h", "--type", "g12v1", "--index", "0", "--code", "LATCH_ON", "--operate-code", "NOPE", "--mode", "sbo"},
+		{"client", "operate", "--host", "h", "--type", "g12v1", "--index", "0", "--code", "LATCH_ON", "--operate-value", "1", "--mode", "sbo"},
+		{"client", "operate", "--host", "h", "--type", "g41v2", "--index", "0", "--value", "1", "--operate-value", "70000", "--mode", "sbo"},
+		{"client", "operate", "--host", "h", "--type", "g41v1", "--index", "0", "--value", "1", "--operate-code", "LATCH_ON", "--mode", "sbo"},
 		{"server", "--frozen-event-policy", "on-change"},
 		{"server", "--sa-update-key", updateKey, "--sa-statistics-threshold", "65536"},
 		{"server", "--tls-cert", "c.pem"},
@@ -723,5 +735,33 @@ func TestSeveralOutstations(t *testing.T) {
 	code, r, _ := runOp(t, out, append(slices.Clone(s.common), "--remote-addr", "1026", "--timeout-ms", "500"), "integrity-poll")
 	if code != exitFailed || errorCode(r) != "timeout" || r["iin"] != nil {
 		t.Errorf("a third address: exit %d, result %v", code, r)
+	}
+}
+
+// TestIndexListHeader: read --indexes names the listed indexes, with qualifier
+// 0x17 when every index fits one octet and 0x28 otherwise (contract 1.6).
+func TestIndexListHeader(t *testing.T) {
+	for _, c := range []struct {
+		indexes string
+		want    []uint32
+		qual    app.Qualifier
+	}{
+		{"3,17,200", []uint32{3, 17, 200}, 0x17},
+		{"0, 256,299", []uint32{0, 256, 299}, 0x28},
+	} {
+		h, err := indexListHeader(args{"indexes": c.indexes}, 30, 0)
+		if err != nil {
+			t.Fatalf("%s: %v", c.indexes, err)
+		}
+		var got []uint32
+		for _, o := range h.Objects {
+			got = append(got, o.Index)
+		}
+		if h.Qualifier != c.qual || !slices.Equal(got, c.want) || h.Count != uint32(len(c.want)) {
+			t.Errorf("%s: qualifier %#x, indexes %v, count %d; want %#x, %v", c.indexes, uint8(h.Qualifier), got, h.Count, uint8(c.qual), c.want)
+		}
+	}
+	if _, err := parseIndexes(strings.Repeat("1,", 255) + "1"); err == nil {
+		t.Error("256 indexes accepted")
 	}
 }

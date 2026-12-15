@@ -72,12 +72,21 @@ func (s *sniffer) in(f dnp3.Frame) {
 			user := binary.LittleEndian.Uint16(d[4:6])
 			s.st.mu.Lock()
 			s.st.authUser = &user
+			s.st.authAggressive = false
 			s.st.mu.Unlock()
 		}
 		return
 	}
 	s.st.mu.Lock()
 	s.st.authUser = nil
+	// An aggressive mode request (g120v3: CSQ, user number, ..., g120v9)
+	// is authenticated in itself (IEEE 1815-2012 7.5.3.3): it is reported,
+	// with its user, when it is carried out.
+	if d, _, _, _, ok := dnp3.SplitAggressive(req.Objects); ok && len(d) >= 6 {
+		user := binary.LittleEndian.Uint16(d[4:6])
+		s.st.authUser = &user
+		s.st.authAggressive = true
+	}
 	s.st.mu.Unlock()
 	s.fileRequest(req)
 }

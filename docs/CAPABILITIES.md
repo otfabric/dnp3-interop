@@ -45,7 +45,7 @@ An image with the feature `secureAuthentication` adds (contract 1.1):
 | `macAlgorithms` | Values of `--sa-mac` the image accepts |
 | `keyWrapAlgorithms` | Key wrap algorithms, by the length of the update key |
 | `criticalFunctions` | Function codes the outstation challenges |
-| `aggressiveMode` | Whether aggressive mode is used (never, in this contract) |
+| `aggressiveMode` | 1.6: whether the master can send aggressive mode requests (`client --sa-aggressive`) and the outstation accepts them. False in images of contract 1.5 and earlier |
 
 | Field | Meaning |
 |-------|---------|
@@ -142,6 +142,9 @@ serves it and the master sends it.
 | `noConfirmClient` | `client --no-confirm` (1.5) | no ⁴⁴ | no ⁴⁴ | yes | no | no |
 | `operateWithoutSelectClient` | `operate --mode operate` (1.5) | no ⁴⁴ | no ⁴⁴ | yes | yes | yes |
 | `noUnsolicitedConfirmClient` | `monitor --no-unsolicited-confirm` (1.5) | no ⁴⁴ | no ⁴⁴ | yes | no | no |
+| `indexReadServer` | The outstation answers a READ of listed indexes (qualifiers 0x17 and 0x28) with those points (1.6) | yes | yes | no ⁴⁷ | yes | no |
+| `indexReadClient` | `read --indexes` (1.6) | no ⁴⁸ | no ⁴⁸ | yes | yes | yes ⁴⁹ |
+| `operateMismatchClient` | `operate --mode sbo --operate-code` and `--operate-value` (1.6) | no ⁴⁴ | no ⁴⁴ | no | yes | no |
 
 ¹ dnp3py's outstation cannot serve the baseline fixture (no double-bit
 inputs, octet strings or per-point variations); it serves the `dnp3py`
@@ -191,10 +194,11 @@ file transfer.
 ¹³ DSC go-dnp3's master opens files for writing only.
 
 ¹⁴ DSC go-dnp3's SAv5 is a subset: challenge-reply with MAC algorithm 4
-(HMAC-SHA-256, 16 octets), AES-128 or AES-256 key wrap, no aggressive mode,
-no remote key management, unsolicited responses not authenticated. The
-capability document says so in `secureAuthentication`. It is tested against
-itself only: no other image has secure authentication.
+(HMAC-SHA-256, 16 octets), AES-128 or AES-256 key wrap, no aggressive mode
+(its outstation challenges an aggressive mode request instead of answering
+error 4, a known bug: COMPATIBILITY.md), no remote
+key management, unsolicited responses not authenticated. The capability
+document says so in `secureAuthentication`.
 
 ¹⁵ Not in the library: opendnp3's outstation has no command events and no
 frozen analogs (opendnp3 does not even parse groups 31 and 33, so a response
@@ -316,6 +320,16 @@ requests through the library and decodes only what the library decodes; each
 against outstations that ask for confirmations, because of the library's data
 link and application layer defects: see
 [tests/known-bugs.tsv](../tests/known-bugs.tsv).
+
+⁴⁷ dnp3py's outstation ignores the range of a READ and returns every point of
+the type (known bug `dnp3py-read-range-ignored`).
+
+⁴⁸ The library's master builds no READ of listed indexes: opendnp3's `Header`
+and DSC go-dnp3's scans take ranges and classes only.
+
+⁴⁹ nfm-dnp3 1.0.1 writes qualifier 0x28 with a one-octet count, so a read of
+indexes above 255 is misframed (known bug `nfmdnp3-qualifier-28-index-read`);
+up to 255 the adapter sends 0x17, which the library writes correctly.
 
 The own image (`own/go-dnp3`, adapter `otfabric`) is not in this table: its
 capabilities are in its image and in [own/go-dnp3/README.md](../own/go-dnp3/README.md).

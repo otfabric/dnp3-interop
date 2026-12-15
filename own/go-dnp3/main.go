@@ -210,6 +210,10 @@ func printCapabilities() int {
 			{"operateWithoutSelectClient", true},
 			{"noConfirmClient", true},
 			{"noUnsolicitedConfirmClient", true},
+			// Contract 1.6.
+			{"indexReadServer", true},
+			{"indexReadClient", true},
+			{"operateMismatchClient", true},
 		}},
 		// A freeze raises a frozen counter event at every freeze, also for an
 		// unchanged value (go-dnp3 v1.11.0, IEEE 1815-2012 11.9.5.2); there is
@@ -224,7 +228,7 @@ func printCapabilities() int {
 			{"macAlgorithms", supportedMACs},
 			{"keyWrapAlgorithms", keyWrap},
 			{"criticalFunctions", criticalFunctions()},
-			{"aggressiveMode", false},
+			{"aggressiveMode", true},
 		}},
 	})
 	return exitOK

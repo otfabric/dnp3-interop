@@ -10,6 +10,7 @@ package main
 import (
 	"context"
 	"crypto/tls"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
@@ -104,6 +105,42 @@ func startStop(group, variation uint8, a args) ([]byte, error) {
 	return dnp3.AppendHeader(nil, group, variation, q, uint32(start), uint32(stop)), nil
 }
 
+// indexList is the header of read --indexes (contract 1.6): the listed
+// indexes, qualifier 0x17 (a count and indexes of one octet) when every
+// index fits one octet and 0x28 (two octets each) otherwise (IEEE
+// 1815-2012 4.2.2.7.3.2). The library builds no such header for a READ.
+func indexList(group, variation uint8, a args) ([]byte, error) {
+	if a.has("start") || a.has("stop") {
+		return nil, usagef("--indexes does not go with --start and --stop")
+	}
+	parts := strings.Split(a.str("indexes", ""), ",")
+	if a.str("indexes", "") == "" || len(parts) > 255 {
+		return nil, usagef("--indexes must list 1 to 255 indexes")
+	}
+	indexes := make([]uint16, len(parts))
+	wide := false
+	for i, p := range parts {
+		n, err := strconv.ParseUint(strings.TrimSpace(p), 10, 16)
+		if err != nil {
+			return nil, usagef("--indexes: '%s' is not an index 0..65535", p)
+		}
+		indexes[i] = uint16(n)
+		wide = wide || n > 255
+	}
+	if !wide {
+		b := []byte{group, variation, dnp3.Q8Index8, byte(len(indexes))}
+		for _, x := range indexes {
+			b = append(b, byte(x))
+		}
+		return b, nil
+	}
+	b := binary.LittleEndian.AppendUint16([]byte{group, variation, dnp3.Q16Index16}, uint16(len(indexes)))
+	for _, x := range indexes {
+		b = binary.LittleEndian.AppendUint16(b, x)
+	}
+	return b, nil
+}
+
 func send(fc byte, objs []byte) request {
 	return func(ctx context.Context, c *master, _ *result) error {
 		_, err := c.request(ctx, fc, objs)
@@ -130,7 +167,12 @@ func parseOperation(op string, a args) (request, error) {
 		if err != nil {
 			return nil, err
 		}
-		objs, err := startStop(g, v, a)
+		var objs []byte
+		if a.has("indexes") {
+			objs, err = indexList(g, v, a)
+		} else {
+			objs, err = startStop(g, v, a)
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -427,7 +469,10 @@ func parseOperate(a args) (request, error) {
 	if a.has("operate-delay-ms") && mode != "sbo" {
 		return nil, usagef("--operate-delay-ms needs --mode sbo")
 	}
-	var ctl control
+	if (a.has("operate-code") || a.has("operate-value")) && mode != "sbo" {
+		return nil, usagef("--operate-code and --operate-value need --mode sbo")
+	}
+	var ctl, opCtl control
 	if kind == "g12v1" {
 		if a.has("value") {
 			return nil, usagef("--value is for g41")
@@ -454,10 +499,20 @@ func parseOperate(a args) (request, error) {
 		}
 		ctl = control{group: 12, variation: 1, point: dnp3.Point{Index: uint32(index),
 			CROB: dnp3.CROB{Code: code, Count: count, OnTime: on, OffTime: off}}}
+		opCtl = ctl
+		if a.has("operate-value") {
+			return nil, usagef("--operate-value is for g41")
+		}
+		if a.has("operate-code") {
+			// Contract 1.6: an OPERATE that differs from its SELECT.
+			if opCtl.point.CROB.Code, ok = crobCodes[a.str("operate-code", "")]; !ok {
+				return nil, usagef("--operate-code must be LATCH_ON, LATCH_OFF, PULSE_ON, PULSE_OFF, CLOSE or TRIP")
+			}
+		}
 	} else {
-		for _, f := range []string{"code", "count", "on-ms", "off-ms"} {
+		for _, f := range []string{"code", "count", "on-ms", "off-ms", "operate-code"} {
 			if a.has(f) {
-				return nil, usagef("--code, --count, --on-ms and --off-ms are for g12v1")
+				return nil, usagef("--code, --count, --on-ms, --off-ms and --operate-code are for g12v1")
 			}
 		}
 		value, err := a.number("value")
@@ -467,13 +522,28 @@ func parseOperate(a args) (request, error) {
 		if ctl, err = analogControl(kind, index, value); err != nil {
 			return nil, err
 		}
+		opCtl = ctl
+		if a.has("operate-value") {
+			// Contract 1.6: an OPERATE that differs from its SELECT.
+			value, err := a.number("operate-value")
+			if err != nil {
+				return nil, err
+			}
+			if opCtl, err = analogControl(kind, index, value); err != nil {
+				return nil, err
+			}
+		}
 	}
 	objs, err := ctl.encode()
 	if err != nil {
 		return nil, usagef("%v", err)
 	}
+	opObjs, err := opCtl.encode()
+	if err != nil {
+		return nil, usagef("%v", err)
+	}
 	return func(ctx context.Context, c *master, r *result) error {
-		statuses, err := operateObjects(ctx, c, mode, objs, time.Duration(delay)*time.Millisecond)
+		statuses, err := operateObjects(ctx, c, mode, objs, opObjs, time.Duration(delay)*time.Millisecond)
 		if len(statuses) > 0 {
 			r.commandStatus = &statuses[0]
 		}
@@ -482,8 +552,8 @@ func parseOperate(a args) (request, error) {
 }
 
 // operateObjects sends the controls in a mode and returns the statuses of
-// the last echo.
-func operateObjects(ctx context.Context, c *master, mode string, objs []byte, delay time.Duration) ([]uint8, error) {
+// the last echo. In mode sbo the OPERATE carries opObjs, the SELECT objs.
+func operateObjects(ctx context.Context, c *master, mode string, objs, opObjs []byte, delay time.Duration) ([]uint8, error) {
 	switch mode {
 	case "direct-no-ack":
 		_, err := c.request(ctx, dnp3.FCDirectOperateNR, objs)
@@ -504,7 +574,7 @@ func operateObjects(ctx context.Context, c *master, mode string, objs []byte, de
 				return nil, ctx.Err()
 			}
 		}
-		frags, err = c.request(ctx, dnp3.FCOperate, objs)
+		frags, err = c.request(ctx, dnp3.FCOperate, opObjs)
 		return echoed(frags), err
 	}
 	frags, err := c.request(ctx, dnp3.FCDirectOperate, objs)
@@ -554,7 +624,7 @@ func parseOperateMulti(a args) (request, error) {
 		return nil, usagef("%v", err)
 	}
 	return func(ctx context.Context, c *master, r *result) error {
-		statuses, err := operateObjects(ctx, c, mode, objs, 0)
+		statuses, err := operateObjects(ctx, c, mode, objs, objs, 0)
 		for _, s := range statuses {
 			if s != 0 {
 				first := s
@@ -641,7 +711,7 @@ func runClient(argv []string) int {
 	}
 	flags := []string{"host", "port", "local-addr", "remote-addr", "connect-timeout-ms", "timeout-ms", "collect-ms", "keep-alive-ms"}
 	flags = append(append(flags, clientTransport...), saFlags...)
-	switches := []string{"tls", "listen", "link-confirms"}
+	switches := []string{"tls", "listen", "link-confirms", "sa-aggressive"}
 	switch op {
 	case "file-get", "file-ls", "file-info", "file-delete":
 		flags = append(flags, "name", "file-user", "file-password")
@@ -657,9 +727,9 @@ func runClient(argv []string) int {
 	case "event-poll", "enable-unsolicited", "disable-unsolicited":
 		flags = append(flags, "classes")
 	case "read":
-		flags = append(flags, "group", "variation", "start", "stop")
+		flags = append(flags, "group", "variation", "start", "stop", "indexes")
 	case "operate":
-		flags = append(flags, "type", "index", "code", "count", "on-ms", "off-ms", "value", "mode", "operate-delay-ms")
+		flags = append(flags, "type", "index", "code", "count", "on-ms", "off-ms", "value", "mode", "operate-delay-ms", "operate-code", "operate-value")
 		switches = append(switches, "broadcast")
 	case "operate-multi":
 		flags = append(flags, "controls", "mode")

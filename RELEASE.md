@@ -29,15 +29,28 @@ manual workflow and no releases (`own/go-dnp3/README.md`).
 
 ---
 
-## v0.12.5
+## v0.13.0
 
 **Date:** 2026-12-14
 **Previous release:** v0.12.4
 
-Container contract 1.5 and fixture format 1.0 are unchanged. The dscsystems image moves to DSC go-dnp3 v0.9.1, and every image moves to the current base image digests. Consumers pinned to v0.12.4 should move: the Go images built from v0.12.4 carry the encoding/json issue GO-2026-7038.
+Container contract 1.6: aggressive mode, reads of listed indexes, an OPERATE that differs from its SELECT, and a fixture whose integrity poll takes several fragments. Fixture format 1.0 is unchanged. Every addition is optional, so an image of contract 1.5 runs under 1.6 with the new checks skipped. The dscsystems image moves to DSC go-dnp3 v0.9.1, and every image moves to the current base image digests. Consumers pinned to v0.12.4 should move: the Go images built from v0.12.4 carry the encoding/json issue GO-2026-7038.
+
+### Added
+
+- **Aggressive mode** (IEEE 1815-2012 7.5.3.3), `client --sa-aggressive`. The master sends its critical requests with g120v3 and a MAC (g120v9) once it has answered a challenge since the last session key change. The `auth` event has the field `aggressive`, and `secureAuthentication.aggressiveMode` is true where the image supports aggressive mode. cB-Sigma dnp3 and OT Fabric go-dnp3 support it in both roles. An outstation without aggressive mode must discard the request and answer error 4, Aggressive Mode Not Supported (IEEE 1815-2012 Table 7-8, row 20), and `[sa-aggressive]` checks that. The DSC go-dnp3 v0.9.1 outstation challenges the request instead: a known bug (`dscsystems-aggressive-mode-challenged`, COMPATIBILITY.md). Its `auth` events carry `aggressive` false.
+- **HMAC-SHA-1 in cB-Sigma dnp3.** `secureAuthentication.macAlgorithms` lists `hmac-sha1-8`, `hmac-sha1-10` and `hmac-sha256-8` besides `hmac-sha256-16`: the library computes all four. `[sa-sha1]` runs a control with HMAC-SHA-1 truncated to 10 octets (IEEE 1815-2012 7.6.1.1.1) between every pair whose images both list it.
+- **`read --indexes I,J,...`** reads the listed indexes with qualifier 0x17, or 0x28 when an index is above 255 (IEEE 1815-2012 4.2.2.7.3.2).
+  - `indexReadServer` (the outstation answers with exactly those points): opendnp3, DSC go-dnp3, cB-Sigma dnp3.
+  - `indexReadClient`: dnp3py, cB-Sigma dnp3, nfm-dnp3.
+  - nfm-dnp3 1.0.1 writes 0x28 with a one-octet count, so its read above index 255 is a known bug (`nfmdnp3-qualifier-28-index-read`).
+- **`operate --mode sbo --operate-code` / `--operate-value`** sends an OPERATE that differs from its SELECT. The outstation must answer NO_SELECT and carry nothing out (IEEE 1815-2012 4.4.4.3, Table 11-7). The OPERATE would change the output's initial state, and the server must report no OPERATE carried out. Feature `operateMismatchClient`: cB-Sigma dnp3.
+- **The `large` fixture.** It has 300 binary inputs and 600 analog inputs, so a class 0 response takes several fragments of 2048 octets (IEEE 1815-2012 4.3) and the indexes need two octets. `[large]` checks the integrity poll of several fragments and reads of ranges above 255, and `[index-read]` checks reads of listed indexes, against every outstation that serves the baseline fixtures. The read checks compare the whole response, so a point outside the request fails them, and require the operation to succeed. `ONLY=large make features` runs these checks alone.
+- The own image (`own/go-dnp3`) declares contract 1.6: `--sa-aggressive`, `read --indexes`, `--operate-code` and `--operate-value`.
 
 ### Changed
 
+- **dnp3c runner build:** `go-offline` is called by its full plugin coordinates (`org.apache.maven.plugins:maven-dependency-plugin:3.8.1`). The short `dependency:` prefix made Maven look up the plugin group metadata on Maven Central first. When that lookup failed, every attempt failed with "No plugin found for prefix 'dependency'", as in a conformance run of go-dnp3 on 2026-12-14.
 - **dscsystems** builds on DSC go-dnp3 v0.9.1 (from v0.8.2, commit 85d17c0b). The library can now limit an outstation to the masters it lists (`secevent.Policy.AllowedMasters` with `RejectUnexpectedMaster`). It does not do this by default. The adapter sets the policy to the configured master, as the contract's `--remote-addr` asks, so a request from another master address is dropped and not answered (docs/COMPATIBILITY.md).
 - **Base images**: golang 1.27.5 (fixes GO-2026-7038 in encoding/json, which failed the nightly govulncheck), python 3.14.11, and python 3.12.16 and debian:trixie-slim at their new digests.
 - **Debian packages** from snapshot 20261213T203358Z, the first that matches the new base image: libssl-dev and libssl3t64 3.5.10-1~deb13u1.
@@ -46,10 +59,24 @@ Container contract 1.5 and fixture format 1.0 are unchanged. The dscsystems imag
 
 - The three known bugs of the DSC go-dnp3 master address no longer reproduce and are removed from `tests/known-bugs.tsv`: `dscsystems-master-address-client`, `-server` and `-control`. The other dscsystems rows move to v0.9.1 and still reproduce.
 
+### Notes
+
+- Contract 1.6 adds nothing to the fixture format.
+- nfm-dnp3 1.0.1 cannot take a response of several fragments: it sends the application confirm the first fragment asks for as CONFIRMED_USER_DATA, and cannot handle the link frame without user data that answers it. `[large] an integrity poll of several fragments` is therefore a known bug of its master (`nfmdnp3-multi-fragment-confirm`). The upstream fixes are in fxodell/dnp3py but not yet on PyPI.
+- The capability document's `aggressiveMode` was false in every image before; it is now true in the cB-Sigma and own images.
+- Masters without a call for these requests declare the features false, with the reason in CAPABILITIES.md:
+  - opendnp3 and DSC go-dnp3: reads of listed indexes, a mismatched OPERATE.
+  - dnp3py: the outstation ignores the range of a read.
+
+### Migration
+
+None. Consumers that pin the images by digest move to the v0.13.0 digests of `manifest.json` to run the new checks.
+
 ### Docs
 
-- COMPATIBILITY.md: the master-address section describes the v0.9.1 policy, and the DSC go-dnp3 version moves to v0.9.1.
-- SECURITY.md: v0.12.5 is the supported release.
+- CONTAINER_CONTRACT.md (1.6), CAPABILITIES.md, FIXTURES.md (the `large` fixture), own/go-dnp3/README.md.
+- COMPATIBILITY.md: the master-address section describes the DSC v0.9.1 policy; a new section on DSC's aggressive mode deviation (dscsystems/go-dnp3#28).
+- SECURITY.md: v0.13.0 is the supported release.
 
 ---
 
