@@ -11,7 +11,7 @@
 # checked by the go command) or source_sha256 (the GitHub archive of the
 # commit, for a source fetched by commit with git).
 
-interop_version: "0.13.1"
+interop_version: "0.13.2"
 contract_version: "1.6"        # docs/CONTAINER_CONTRACT.md; documents carry schemaVersion "1.0", the compatible line
 fixture_schema: "1.0"          # fixtures/schema/dnp3-fixture.schema.json
 
@@ -142,7 +142,8 @@ own_implementations:
 dependencies:
   nlohmann_json: "debian trixie nlohmann-json3-dev"   # opendnp3 adapter, MIT, header-only
 
-# Debian packages of the debian:trixie-slim stages, installed from this
+# Debian packages of the debian:trixie-slim stages (and the security updates
+# of the python:*-slim-trixie stages), installed from this
 # snapshot of the Debian archive (snapshot.debian.org; the date the base image
 # at its digest was built from) at these versions. The Dockerfiles pin them:
 # scripts/check-versions.sh fails when a Dockerfile installs a package or
@@ -153,10 +154,16 @@ debian_packages:
   cmake: "3.31.6-2"
   g++: "4:14.2.0-1"
   git: "1:2.47.3-0+deb13u1"
+  libc-bin: "2.41-12+deb13u6"
+  libc6: "2.41-12+deb13u6"
   libssl-dev: "3.5.10-1~deb13u1"
   libssl3t64: "3.5.10-1~deb13u1"
+  libzstd1: "1.5.7+dfsg-1+deb13u1"
+  login.defs: "1:4.17.4-2+deb13u1"
   make: "4.4.1-2"
   nlohmann-json3-dev: "3.11.3-2.1"
+  openssl-provider-legacy: "3.5.10-1~deb13u1"
+  passwd: "1:4.17.4-2+deb13u1"
   socat: "1.8.0.3-1+deb13u1"
 
 base_images:

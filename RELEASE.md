@@ -29,6 +29,24 @@ manual workflow and no releases (`own/go-dnp3/README.md`).
 
 ---
 
+## v0.13.2
+
+**Date:** 2026-12-15
+**Previous release:** v0.13.1
+
+The contract stays 1.6 and the adapters are unchanged. Every image installs the Debian security updates of its base image's packages that the pinned snapshot of the Debian archive carries and the base image does not yet. The newest `debian:trixie-slim` and `python:3.14.11-slim-trixie` digests still ship the older versions. Consumers should move to v0.13.2.
+
+### Fixed
+
+- The Debian images (opendnp3, dscsystems, cbsigma, and the own image `own/go-dnp3`) install glibc (`libc6`, `libc-bin`) 2.41-12+deb13u6, OpenSSL (`libssl3t64`, `openssl-provider-legacy`) 3.5.10-1~deb13u1, `libzstd1` 1.5.7+dfsg-1+deb13u1 and `passwd` and `login.defs` 1:4.17.4-2+deb13u1 from snapshot 20261213T203358Z. The scan of v0.13.1 reported fixed versions of these packages, including high findings.
+- The Python images (dnp3py, nfmdnp3) install `passwd` and `login.defs` 1:4.17.4-2+deb13u1 from the same snapshot. These were their only findings with a fix.
+
+### Docs
+
+- CONTRIBUTING.md: how the security updates are pinned, and when to drop them.
+
+---
+
 ## v0.13.1
 
 **Date:** 2026-12-15

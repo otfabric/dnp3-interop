@@ -14,7 +14,7 @@ Vulnerabilities in the bundled implementations themselves (opendnp3, dnp3py, DSC
 
 | Version | Supported |
 |---------|-----------|
-| v0.13.x (latest, v0.13.1) | Yes |
+| v0.13.x (latest, v0.13.2) | Yes |
 | < v0.13 | No; pull the latest images (and build the dnp3c image locally) |
 
 ## Security Considerations
