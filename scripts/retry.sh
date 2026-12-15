@@ -33,6 +33,9 @@ transient+='|Failed to fetch http|Could not transfer artifact|Transfer failed|pr
 transient+='|The requested URL returned error: (429|5[0-9][0-9])|RPC failed|early EOF'
 # An HTTP/2 stream the server reset, as Go reports it (seen on proxy.golang.org).
 transient+='|stream error: stream ID [0-9]+; [A-Z_]+; received from peer'
+# A push whose upload the registry lost or expired (seen on ghcr.io after a
+# long upload): the push starts its upload again.
+transient+='|unknown blob|blob upload unknown|blob upload invalid'
 
 log=$(mktemp)
 trap 'rm -f "${log}"' EXIT

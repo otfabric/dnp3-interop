@@ -6,7 +6,8 @@
 #   docker build -f conformance/dnp3c/Dockerfile -t dnp3-interop-dnp3c:dev .
 #
 # dnp3c is GPL-3.0-only, and so is the plugin, which links it. The build
-# fetches dnp3c and its dependencies from Maven Central. The image is built
+# fetches dnp3c and its dependencies from Maven Central, through Google's
+# mirror of it (settings.xml). The image is built
 # locally by each user and not published: see THIRD_PARTY_NOTICES.md. The pin
 # is DNP3C_VERSION, also in pom.xml and versions.yaml.
 
@@ -24,7 +25,7 @@ FROM ${BASE_REGISTRY}/maven:3.9.12-eclipse-temurin-17-noble@${MAVEN_DIGEST} AS b
 ARG DNP3C_VERSION=0.3.0
 
 WORKDIR /src
-COPY conformance/dnp3c/pom.xml ./
+COPY conformance/dnp3c/pom.xml conformance/dnp3c/settings.xml ./
 # Strict checksums (-C): every artifact must match the checksum Maven Central
 # publishes for it. A download from Maven Central that stalls or fails on the
 # runner is retried by the resolver (bounded request timeout), and the
@@ -36,7 +37,11 @@ COPY conformance/dnp3c/pom.xml ./
 # plugin group metadata on Maven Central, and when that one fetch fails Maven
 # answers "No plugin found for prefix 'dependency'" on every attempt
 # (go-dnp3 PR #96, 2026-12-14).
-ENV MAVEN_ARGS="-B -C -Daether.connector.connectTimeout=30000 -Daether.connector.requestTimeout=120000 -Daether.connector.http.retryHandler.count=5"
+#
+# Maven Central is reached through Google's mirror of it (settings.xml): from
+# CI runners Maven Central itself answers 429 Too Many Requests, to every
+# attempt (dnp3-interop PR #108, 2026-12-15).
+ENV MAVEN_ARGS="-B -C -s settings.xml -Daether.connector.connectTimeout=30000 -Daether.connector.requestTimeout=120000 -Daether.connector.http.retryHandler.count=5"
 RUN for attempt in 1 2 3; do \
         mvn -q -Ddnp3c.version=${DNP3C_VERSION} org.apache.maven.plugins:maven-dependency-plugin:3.8.1:go-offline && exit 0; \
         echo "dependency:go-offline: attempt ${attempt} failed" >&2; sleep 20; \
