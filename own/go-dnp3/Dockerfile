@@ -80,11 +80,22 @@ ARG ADAPTER_VERSION=dev
 ARG UPSTREAM_VERSION
 
 # socat bridges a pseudo-terminal to TCP for DNP3 over serial (contract 1.1).
+# The other packages are the security updates of the base image's own
+# packages that the snapshot carries and the base image does not yet;
+# drop each once a debian:trixie-slim digest has it (CONTRIBUTING.md).
 RUN sed -i -e "s|^URIs: http://deb.debian.org/debian\$|URIs: http://snapshot.debian.org/archive/debian/${DEBIAN_SNAPSHOT}|" \
               -e "s|^URIs: http://deb.debian.org/debian-security\$|URIs: http://snapshot.debian.org/archive/debian-security/${DEBIAN_SNAPSHOT}|" \
               /etc/apt/sources.list.d/debian.sources \
     && ! grep -q "^URIs: http://deb.debian.org" /etc/apt/sources.list.d/debian.sources \
-    && apt-get -o Acquire::Check-Valid-Until=false update && apt-get install -y --no-install-recommends socat=1.8.0.3-1+deb13u1 \
+    && apt-get -o Acquire::Check-Valid-Until=false update && apt-get install -y --no-install-recommends \
+      libc-bin=2.41-12+deb13u6 \
+      libc6=2.41-12+deb13u6 \
+      libssl3t64=3.5.10-1~deb13u1 \
+      libzstd1=1.5.7+dfsg-1+deb13u1 \
+      login.defs=1:4.17.4-2+deb13u1 \
+      openssl-provider-legacy=3.5.10-1~deb13u1 \
+      passwd=1:4.17.4-2+deb13u1 \
+      socat=1.8.0.3-1+deb13u1 \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin interop \
     && mkdir -p /run/dnp3-interop \

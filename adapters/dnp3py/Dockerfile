@@ -12,8 +12,25 @@
 # Docker Hub's pull rate limit (see the Makefile).
 ARG BASE_REGISTRY=docker.io/library
 ARG PYTHON_DIGEST=sha256:03d49e06b761277805c529646a538515c22d7b1e2240fc62b704b0e027a2ae2e
+# The snapshot of the Debian archive the security updates below come from
+# (versions.yaml debian_snapshot; CONTRIBUTING.md).
+ARG DEBIAN_SNAPSHOT=20261213T203358Z
 
 FROM ${BASE_REGISTRY}/python:3.14.11-slim-trixie@${PYTHON_DIGEST}
+
+ARG DEBIAN_SNAPSHOT
+
+# The security updates of the base image's own Debian packages that the
+# snapshot carries and the base image does not yet; drop each once a
+# python:3.14.11-slim-trixie digest has it.
+RUN sed -i -e "s|^URIs: http://deb.debian.org/debian\$|URIs: http://snapshot.debian.org/archive/debian/${DEBIAN_SNAPSHOT}|" \
+              -e "s|^URIs: http://deb.debian.org/debian-security\$|URIs: http://snapshot.debian.org/archive/debian-security/${DEBIAN_SNAPSHOT}|" \
+              /etc/apt/sources.list.d/debian.sources \
+    && ! grep -q "^URIs: http://deb.debian.org" /etc/apt/sources.list.d/debian.sources \
+    && apt-get -o Acquire::Check-Valid-Until=false update && apt-get install -y --no-install-recommends \
+      login.defs=1:4.17.4-2+deb13u1 \
+      passwd=1:4.17.4-2+deb13u1 \
+    && rm -rf /var/lib/apt/lists/*
 
 # The release pin. "make candidate-dnp3py CANDIDATE_VERSION=<version>" overrides it to try another
 # version without touching the pin (installed without a hash then).
