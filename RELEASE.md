@@ -29,6 +29,24 @@ manual workflow and no releases (`own/go-dnp3/README.md`).
 
 ---
 
+## v0.13.1
+
+**Date:** 2026-12-15
+**Previous release:** v0.13.0
+
+The images are unchanged except for their version label; the contract stays 1.6. Two fixes to how the images are built and published. Building the dnp3c image from v0.13.0 can fail on CI runners, so consumers that build it from the release, as go-dnp3's `make conformance` does, should move to v0.13.1.
+
+### Fixed
+
+- The dnp3c image fetches Maven Central through Google's mirror of it (`conformance/dnp3c/settings.xml`). From CI runners, Maven Central answers 429 Too Many Requests to every attempt, which failed the build after all its retries. Every artifact is still checked against the checksum published with it (`-C`).
+- `scripts/retry.sh` repeats a push that ghcr.io answers with `unknown blob`, `blob upload unknown` or `blob upload invalid`: the registry lost or expired the upload. The first attempt of the v0.13.0 release stopped on such a push, which was not repeated.
+
+### Docs
+
+- docs/CONFORMANCE.md: the dnp3c build fetches Maven Central through the mirror.
+
+---
+
 ## v0.13.0
 
 **Date:** 2026-12-14
