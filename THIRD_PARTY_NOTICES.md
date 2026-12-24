@@ -75,7 +75,7 @@ and `/licenses/dnp3-interop/LICENSE`.
 
 | Component | Version | Licence | Source |
 |-----------|---------|---------|--------|
-| DSC go-dnp3 (DSC Systems) | v0.9.1, commit `85d17c0b576d2942354d211cf278973525a0d98c` | GPL-3.0-or-later | https://github.com/dscsystems/go-dnp3 |
+| DSC go-dnp3 (DSC Systems) | v0.11.0, commit `017027df64269c41ae51f31a4914dbdde735291f` | GPL-3.0-or-later | https://github.com/dscsystems/go-dnp3 |
 | go.bug.st/serial, golang.org/x/sys (linked by DSC go-dnp3's channel package) | the versions in `adapters/dscsystems/go.sum` | BSD-3-Clause | https://github.com/bugst/go-serial, https://go.googlesource.com/sys |
 | Go standard library and runtime | 1.27.5 | BSD-3-Clause | https://go.dev |
 | socat (Debian `socat`), for bridging a serial line in tests | Debian trixie | GPL-2.0 | http://www.dest-unreach.org/socat/ |

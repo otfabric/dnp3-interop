@@ -27,10 +27,10 @@ FROM ${BASE_REGISTRY}/golang:1.27.5-trixie@${GOLANG_DIGEST} AS build
 
 # The release pin. "make candidate-dscsystems CANDIDATE_VERSION=<version>" overrides it to try another
 # upstream version (a tag or a commit) without touching the pin.
-ARG UPSTREAM_VERSION=v0.9.1
+ARG UPSTREAM_VERSION=v0.11.0
 # The commit of the release tag, for print-capabilities (the module proxy
 # serves the tag; go.sum has the checksum).
-ARG UPSTREAM_SHA=85d17c0b576d2942354d211cf278973525a0d98c
+ARG UPSTREAM_SHA=017027df64269c41ae51f31a4914dbdde735291f
 ARG ADAPTER_VERSION=dev
 
 ENV CGO_ENABLED=0 GOFLAGS=-mod=mod

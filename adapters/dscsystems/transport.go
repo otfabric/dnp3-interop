@@ -10,7 +10,6 @@ import (
 	"io"
 	"net"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
 
@@ -269,7 +268,7 @@ func serverChannel(t transport, bind string, port int64) (ch channel.Channel, ad
 		}
 		return &opened{Channel: ch, first: c}, t.serial.Device, now, nil
 	case t.kind == "udp":
-		ch := udpOutstation{channel.UDPChannel(channel.UDPConfig{LocalAddr: addr, RemoteAddr: t.udpPeer})}
+		ch := channel.UDPChannel(channel.UDPConfig{LocalAddr: addr, RemoteAddr: t.udpPeer})
 		c, err := ch.Connect(context.Background())
 		if err != nil {
 			return nil, "", nil, err
@@ -287,53 +286,4 @@ func serverChannel(t transport, bind string, port int64) (ch channel.Channel, ad
 		return nil, "", nil, err
 	}
 	return ln, addr, now, nil
-}
-
-// udpOutstation works around DSC go-dnp3 v0.9.1 (since v0.8.2,
-// dscsystems/go-dnp3#16): an outstation without a configured peer fails its
-// first unsolicited response ("no UDP peer known yet"), the session takes
-// that for a lost connection and reconnects, and the readers of the
-// abandoned sessions keep taking datagrams from the shared socket, so
-// requests go missing. A datagram to nobody is dropped here
-// instead, as UDP would lose it; the session carries on.
-type udpOutstation struct{ channel.Channel }
-
-func (u udpOutstation) Connect(ctx context.Context) (io.ReadWriteCloser, error) {
-	c, err := u.Channel.Connect(ctx)
-	if err != nil {
-		return nil, err
-	}
-	w := &noPeer{ReadWriteCloser: c}
-	if m, ok := c.(messageWriter); ok {
-		return noPeerMessages{noPeer: w, m: m}, nil
-	}
-	return w, nil
-}
-
-func dropped(err error) bool {
-	return err != nil && strings.Contains(err.Error(), "no UDP peer known yet")
-}
-
-type noPeer struct{ io.ReadWriteCloser }
-
-func (n *noPeer) Write(p []byte) (int, error) {
-	k, err := n.ReadWriteCloser.Write(p)
-	if dropped(err) {
-		return len(p), nil
-	}
-	return k, err
-}
-
-type noPeerMessages struct {
-	*noPeer
-	m messageWriter
-}
-
-func (n noPeerMessages) BeginMessage() { n.m.BeginMessage() }
-
-func (n noPeerMessages) EndMessage() error {
-	if err := n.m.EndMessage(); !dropped(err) {
-		return err
-	}
-	return nil
 }

@@ -154,8 +154,8 @@ role. The adapter builds the requests its master has no call for (everything
 but the polls) with dnp3py's application-layer types, and decodes responses
 with its decoders.
 
-² DSC go-dnp3's master reads start-stop ranges and classes, not all objects of a
-group; `read --group 60 --variation 1..4` works, as a class read.
+² The dscsystems adapter reads start-stop ranges and classes, not all objects of a
+group (the library can since v0.11.0: COMPATIBILITY.md); `read --group 60 --variation 1..4` works, as a class read.
 
 ³ The library's master has no way to send it: opendnp3 has no
 direct-operate-no-ack mode, and a request to the broadcast address is not one
@@ -166,24 +166,24 @@ it on request. The adapter reads the IIN first and fails with `failed` when
 NEED_TIME is clear. The baseline outstation sets NEED_TIME until its time is
 written, so the operation works against it.
 
-⁵ DSC go-dnp3's master returns no delay from `Restart`; `restartDelayMs` is
+⁵ The dscsystems adapter's `Restart` returns no delay (the library can report
+it since v0.11.0); `restartDelayMs` is
 null.
 
-⁶ DSC go-dnp3's master has no call for ASSIGN CLASS.
+⁶ The dscsystems adapter sends no ASSIGN CLASS (the library can since v0.11.0).
 
-⁷ DSC go-dnp3's FREEZE AND CLEAR leaves counters without a frozen counter
-uncleared (listed in tests/known-bugs.tsv; see COMPATIBILITY.md).
+⁷ Up to v0.9.1 DSC go-dnp3's FREEZE AND CLEAR left counters without a frozen
+counter uncleared; v0.11.0 clears them.
 
-⁸ DSC go-dnp3's master has no freeze without response: `--no-ack` is a
-usage error (exit 2).
+⁸ The dscsystems adapter has no freeze without response: `--no-ack` is a
+usage error (exit 2). The library can send one since v0.11.0.
 
 ⁹ opendnp3's UDP socket is connected to one peer: its outstation needs
 `--udp-peer` (exit 2 without it). Its TLS master does not check the name in
 the outstation's certificate, only that the CA signed it.
 
-¹⁰ DSC go-dnp3's UDP outstation answers the first endpoint it hears from for its
-whole life. Its v0.8.1 also drops requests when it has no peer to send an
-unsolicited response to; the adapter works around that (COMPATIBILITY.md).
+¹⁰ DSC go-dnp3's UDP outstation answers each datagram to its sender since
+v0.11.0 (COMPATIBILITY.md).
 
 ¹¹ dnp3py 0.6.0 has TCP only, no file transfer and no secure
 authentication.
@@ -191,12 +191,12 @@ authentication.
 ¹² Not in the library: opendnp3 3.x removed secure authentication and has no
 file transfer.
 
-¹³ DSC go-dnp3's master opens files for writing only.
+¹³ The dscsystems adapter opens files for writing only (the library can append
+since v0.11.0).
 
 ¹⁴ DSC go-dnp3's SAv5 is a subset: challenge-reply with MAC algorithm 4
 (HMAC-SHA-256, 16 octets), AES-128 or AES-256 key wrap, no aggressive mode
-(its outstation challenges an aggressive mode request instead of answering
-error 4, a known bug: COMPATIBILITY.md), no remote
+(its outstation refuses an aggressive mode request with error 4), no remote
 key management, unsolicited responses not authenticated. The capability
 document says so in `secureAuthentication`.
 
@@ -211,10 +211,10 @@ and the adapter decodes them. The parser cannot frame g50v4 (it stops at the
 block with "unknown_width"), so the adapter frames and decodes that block from
 the fragment.
 
-¹⁷ DSC go-dnp3's master drops g50v4 objects (it has no handler for the
-type). DSC go-dnp3's outstation serves them.
+¹⁷ The dscsystems adapter does not report g50v4 objects (the library has a
+handler for the type since v0.11.0). DSC go-dnp3's outstation serves them.
 
-¹⁸ DSC go-dnp3's master drops groups 121 and 122; the adapter reads them off the
+¹⁸ The dscsystems adapter reads groups 121 and 122 off the
 wire, from responses that hold only them (CONTAINER_CONTRACT.md).
 
 ¹⁹ opendnp3 3.x knows no group 0: its outstation answers OBJECT_UNKNOWN and its
@@ -238,7 +238,8 @@ reads both off the wire.
 connection until every outstation's session has re-attached, which the bus
 does not wait for (COMPATIBILITY.md).
 
-²⁵ DSC go-dnp3's master has no request for the management functions.
+²⁵ The dscsystems adapter sends none of the management functions (the library
+can since v0.11.0).
 
 ²⁶ dnp3py's outstation ignores broadcast addresses. Its master accepts 0xFFFF
 as the outstation address (`MasterConfig` allows up to 65535) and sends to it.
@@ -250,24 +251,24 @@ class holds three times it (FIXTURES.md).
 
 ²⁹ opendnp3 and dnp3py answer FREEZE AT TIME with NO_FUNC_CODE_SUPPORT.
 
-³⁰ DSC go-dnp3 refuses time 0 with interval 0 (PARAMETER_ERROR) instead of freezing
-at once, and runs scheduled freezes only while a master is connected
-(tests/known-bugs.tsv, COMPATIBILITY.md).
+³⁰ Up to v0.9.1 DSC go-dnp3 refused time 0 with interval 0 (PARAMETER_ERROR);
+v0.11.0 freezes at once (COMPATIBILITY.md).
 
 ³¹ opendnp3's master cannot carry the g50v2 of FREEZE AT TIME
 (`PerformFunction` headers have no object data).
 
 ³² The opendnp3 and dnp3py outstations freeze counters only.
 
-³³ DSC go-dnp3's master freezes counters only.
+³³ The dscsystems adapter's master freezes counters only (the library can freeze
+analog inputs since v0.11.0).
 
 ³⁴ opendnp3 answers a write of g34 with an error; dnp3py's outstation has no
 deadband to write or read.
 
 ³⁵ The library's master cannot write group 34 or decode it.
 
-³⁶ DSC go-dnp3's outstation answers a read of g34 with OBJECT_UNKNOWN, and its
-master drops g34.
+³⁶ DSC go-dnp3 serves and reports a read of g34 since v0.11.0; the adapter does
+not declare it yet.
 
 ³⁷ opendnp3 has no read of its database: the adapter holds each counter's
 value, and takes every FREEZE AND CLEAR for one of all counters

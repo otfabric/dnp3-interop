@@ -191,7 +191,7 @@ func printCapabilities() int {
 			{"broadcastEventServer", true},
 			{"broadcastClient", true},
 			// Contract 1.3: the outstation accepts the management functions
-			// and reports them; the master cannot send them.
+			// and reports them; the master does not send them.
 			{"manageServer", true},
 			{"manageClient", false},
 			// Contract 1.3: server --outstations N, on a multidrop bus.
@@ -202,8 +202,8 @@ func printCapabilities() int {
 			{"freezeAtTimeClient", true},
 			{"analogFreezeServer", true},
 			{"analogFreezeClient", false},
-			// Analog deadbands (g34v3): written both ways; the outstation
-			// does not serve a read of g34 and the master drops it.
+			// Analog deadbands (g34v3): written both ways. The library reads
+			// g34 both ways since v0.11.0; the adapter does not use it yet.
 			{"deadbandWriteServer", true},
 			{"deadbandWriteClient", true},
 			{"deadbandReadServer", false},

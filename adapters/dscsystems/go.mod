@@ -4,7 +4,7 @@ module github.com/otfabric/dnp3-interop/adapters/dscsystems
 
 go 1.27
 
-require github.com/dscsystems/go-dnp3 v0.9.1
+require github.com/dscsystems/go-dnp3 v0.11.0
 
 require (
 	go.bug.st/serial v1.8.0 // indirect

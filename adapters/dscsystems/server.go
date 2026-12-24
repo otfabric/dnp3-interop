@@ -369,8 +369,9 @@ func runServer(argv []string) int {
 	if err == nil {
 		count, err = a.integer("outstations", 1, 1, 16)
 	}
-	// The library raises a frozen counter event at every freeze and has no
-	// setting for it (contract 1.4).
+	// The library raises a frozen counter event at every freeze unless
+	// DatabaseConfig.FrozenEventsOnChange is set (since v0.11.0), which the
+	// adapter does not offer yet (contract 1.4).
 	if policy := a.str("frozen-event-policy", "always"); err == nil && policy != "always" {
 		err = usagef("--frozen-event-policy: this outstation has only the policy always")
 	}
