@@ -41,7 +41,7 @@ DSC go-dnp3 moves to v0.11.0, which fixes the five bugs this repository listed f
 - **dscsystems** builds on DSC go-dnp3 v0.11.0 (from v0.9.1, commit 017027df). Its master answers challenges of fewer than 32 octets (dscsystems/go-dnp3#22), so it now authenticates to the cB-Sigma outstation. Its outstation answers an aggressive mode request with error 4 (dscsystems/go-dnp3#28), clears counters without a frozen counter in FREEZE AND CLEAR and freezes at once at time 0 (dscsystems/go-dnp3#12), answers GET_FILE_INFO with the name of the request (dscsystems/go-dnp3#24), and answers each UDP datagram to its sender (dscsystems/go-dnp3#16).
 - `tests/known-bugs.tsv`: the five dscsystems rows are removed; none reproduces.
 - The adapter's workaround for a UDP outstation without a peer is removed; v0.11.0 handles it.
-- Base images at their current digests: `debian:trixie-slim`, `golang:1.27.5-trixie`, `python:3.12.16-slim`, `python:3.14.11-slim-trixie`.
+- Base images at their current digests: `debian:trixie-slim`, `golang:1.27.5-trixie`, `python:3.12.16-slim`, `python:3.14.11-slim-trixie`. They ship the Debian security updates that v0.13.2 installed on top (`passwd` and `login.defs` at the newer 1:4.17.5-0+deb13u1), so those installs are removed, and the Debian snapshot moves to 20261218T000000Z.
 
 ### Docs
 

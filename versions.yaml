@@ -142,32 +142,24 @@ own_implementations:
 dependencies:
   nlohmann_json: "debian trixie nlohmann-json3-dev"   # opendnp3 adapter, MIT, header-only
 
-# Debian packages of the debian:trixie-slim stages (and the security updates
-# of the python:*-slim-trixie stages), installed from this
+# Debian packages of the debian:trixie-slim stages, installed from this
 # snapshot of the Debian archive (snapshot.debian.org; the date the base image
 # at its digest was built from) at these versions. The Dockerfiles pin them:
 # scripts/check-versions.sh fails when a Dockerfile installs a package or
 # names a snapshot that is not here. Move them with the base image digest.
-debian_snapshot: "20261213T203358Z"
+debian_snapshot: "20261218T000000Z"
 debian_packages:
   ca-certificates: "20250419+deb13u1"
   cmake: "3.31.6-2"
   g++: "4:14.2.0-1"
   git: "1:2.47.3-0+deb13u1"
-  libc-bin: "2.41-12+deb13u6"
-  libc6: "2.41-12+deb13u6"
   libssl-dev: "3.5.10-1~deb13u1"
-  libssl3t64: "3.5.10-1~deb13u1"
-  libzstd1: "1.5.7+dfsg-1+deb13u1"
-  login.defs: "1:4.17.4-2+deb13u1"
   make: "4.4.1-2"
   nlohmann-json3-dev: "3.11.3-2.1"
-  openssl-provider-legacy: "3.5.10-1~deb13u1"
-  passwd: "1:4.17.4-2+deb13u1"
   socat: "1.8.0.3-1+deb13u1"
 
 base_images:
-  # Digests recorded 2026-12-14 (golang 1.27.5 and python 3.14.11: new patch releases; debian and python 3.12.16: the tag moved); the Dockerfiles pin these by digest. used_by:
+  # Digests recorded 2026-12-24 (every tag moved); the Dockerfiles pin these by digest. used_by:
   # the images whose Dockerfile pins it (adapters/<name>/, and otfabric for
   # own/go-dnp3/). scripts/check-versions.sh checks both ways.
   debian_trixie_slim:

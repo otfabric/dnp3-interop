@@ -19,7 +19,7 @@ ARG DEBIAN_DIGEST=sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e
 # built from (its /etc/apt/sources.list.d/debian.sources names it). Packages
 # are installed from that snapshot at pinned versions, so a build gets the
 # same packages every time; versions.yaml mirrors them.
-ARG DEBIAN_SNAPSHOT=20261213T203358Z
+ARG DEBIAN_SNAPSHOT=20261218T000000Z
 
 # ---------------------------------------------------------------------------
 # Stage 1: build the adapter (the upstream module linked in)
@@ -70,21 +70,11 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 ARG ADAPTER_VERSION=dev
 
 # socat bridges a pseudo-terminal to TCP for DNP3 over serial (contract 1.1).
-# The other packages are the security updates of the base image's own
-# packages that the snapshot carries and the base image does not yet;
-# drop each once a debian:trixie-slim digest has it (CONTRIBUTING.md).
 RUN sed -i -e "s|^URIs: http://deb.debian.org/debian\$|URIs: http://snapshot.debian.org/archive/debian/${DEBIAN_SNAPSHOT}|" \
               -e "s|^URIs: http://deb.debian.org/debian-security\$|URIs: http://snapshot.debian.org/archive/debian-security/${DEBIAN_SNAPSHOT}|" \
               /etc/apt/sources.list.d/debian.sources \
     && ! grep -q "^URIs: http://deb.debian.org" /etc/apt/sources.list.d/debian.sources \
     && apt-get -o Acquire::Check-Valid-Until=false update && apt-get install -y --no-install-recommends \
-      libc-bin=2.41-12+deb13u6 \
-      libc6=2.41-12+deb13u6 \
-      libssl3t64=3.5.10-1~deb13u1 \
-      libzstd1=1.5.7+dfsg-1+deb13u1 \
-      login.defs=1:4.17.4-2+deb13u1 \
-      openssl-provider-legacy=3.5.10-1~deb13u1 \
-      passwd=1:4.17.4-2+deb13u1 \
       socat=1.8.0.3-1+deb13u1 \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin interop \
