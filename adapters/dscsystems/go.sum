@@ -1,5 +1,5 @@
-github.com/dscsystems/go-dnp3 v0.9.1 h1:I4FXkPb/seuctkeR3rRaMKs6v4+Vy8Y06PwP44UCwaU=
-github.com/dscsystems/go-dnp3 v0.9.1/go.mod h1:ee5pdtL5noMTG2im4zNS+jkvx0X5K4/xpufcJZhrqK8=
+github.com/dscsystems/go-dnp3 v0.11.0 h1:2LqfVmkiNtXC+v5IhAiENwbKaMNDpIbpNmOQPMfeGX0=
+github.com/dscsystems/go-dnp3 v0.11.0/go.mod h1:ee5pdtL5noMTG2im4zNS+jkvx0X5K4/xpufcJZhrqK8=
 go.bug.st/serial v1.8.0 h1:ZtnmN8aYXtPlTghwSvDWPHKBHL9TM6oFDa+KpSn4SQE=
 go.bug.st/serial v1.8.0/go.mod h1:d0MmS16Qt9b1m06yoYRNUXhRRTJV5Qg2S5EKqQtnayQ=
 golang.org/x/net v0.63.0 h1:HCoTmNh9EpD1PpK8gBNFY4gcTY4N+KQEO8ylfIKqFJ0=

@@ -16,7 +16,7 @@ self-tested as a candidate.
 |---------|----------|--------|--------|-----|--------|
 | `opendnp3` | [opendnp3](https://github.com/dnp3/opendnp3) | 3.1.2 | 3.1.2 (archived) | commit `26b4c01e4839bbbda8866655e086471c4917ee53` | independent, C++ |
 | `dnp3py` | [dnp3py](https://github.com/craigpnnl/dnp3py) (both roles; outstation on the dnp3py fixture) | 0.6.0 | 0.6.0 | PyPI wheel `dnp3py==0.6.0`, hash in `requirements.txt` (tag commit `c00d5df22e779df72f7caa4402c3f34957eb276d`) | independent, Python |
-| `dscsystems` | [DSC Systems go-dnp3](https://github.com/dscsystems/go-dnp3) | v0.9.1 | v0.9.1 | Go module `github.com/dscsystems/go-dnp3@v0.9.1` (commit `85d17c0b576d2942354d211cf278973525a0d98c`), checksum in `go.sum` | independent, Go |
+| `dscsystems` | [DSC Systems go-dnp3](https://github.com/dscsystems/go-dnp3) | v0.11.0 | v0.11.0 | Go module `github.com/dscsystems/go-dnp3@v0.11.0` (commit `017027df64269c41ae51f31a4914dbdde735291f`), checksum in `go.sum` | independent, Go |
 | `cbsigma` | [cB-Sigma dnp3](https://github.com/cB-Sigma/dnp3) | v0.3.2 | v0.3.2 | Go module `github.com/cB-Sigma/dnp3@v0.3.2` (commit `3f917d8b36e5a782d8efd809f3dfced44e7dd572`), checksum in `go.sum` | independent, Go |
 | `nfmdnp3` | [nfm-dnp3](https://github.com/fxodell/dnp3py) (master only) | 1.0.1 | 1.0.1 | PyPI wheel `nfm-dnp3==1.0.1`, hash in `requirements.txt` (tag commit `8d1dc7f50d319a8dbb90e1c3091754d6ab02d1a6`) | independent, Python |
 
@@ -63,16 +63,15 @@ does not declare is skipped for that pairing and counted as such.
 
 | Client → Server | opendnp3 | dscsystems | cbsigma |
 |-----------------|:--------:|:----------:|:-------:|
-| **opendnp3** | pass | pass ² | pass ⁵ |
-| **dscsystems** | pass ¹ | pass ¹ ² | pass ¹ |
-| **dnp3py** | pass ⁴ | pass ² ⁴ | pass ⁴ |
-| **cbsigma** | pass | pass ² | pass |
+| **opendnp3** | pass | pass | pass ⁵ |
+| **dscsystems** | pass ¹ | pass ¹ | pass ¹ |
+| **dnp3py** | pass ⁴ | pass ⁴ | pass ⁴ |
+| **cbsigma** | pass | pass | pass |
 | **nfmdnp3** | known bug ⁶ | known bug ⁶ | known bug ⁶ |
 
 ¹ without all-objects reads, restart delays and class assignment, which the
-DSC go-dnp3 master cannot send or report; with direct operate no ack, which it
-can send.
-² with a known bug of the DSC go-dnp3 outstation's FREEZE AND CLEAR, below.
+dscsystems adapter's master does not send or report; with direct operate no
+ack, which it can send.
 ⁴ with direct operate no ack and the freezes without acknowledgement, which
 the dnp3py master sends. dnp3py has no server column: it cannot serve the
 baseline. How the outstations compare on the `dnp3py` fixture is below
@@ -183,13 +182,12 @@ with FUNC_NOT_SUPPORTED
 and dnp3py's outstation has no executor for it and answers
 NO_FUNC_CODE_SUPPORT
 ([`outstation.py#L1108-L1149`](https://github.com/craigpnnl/dnp3py/blob/c00d5df22e779df72f7caa4402c3f34957eb276d/src/dnp3/outstation/outstation.py#L1108-L1149)).
-The own go-dnp3 image (`own/go-dnp3`) serves it as well. DSC go-dnp3 differs in two
-ways: time 0 with interval 0 is refused with PARAMETER_ERROR rather than
-frozen at once (a known bug), and scheduled freezes run on a tick of the
-session that serves a connection, so a freeze that comes due while no master
-is connected runs when the next one is. Only DSC go-dnp3's outstation freezes
+The own go-dnp3 image (`own/go-dnp3`) serves it as well. So does DSC go-dnp3
+since v0.11.0: time 0 with interval 0 freezes at once (v0.9.1 refused it with
+PARAMETER_ERROR), and by its source a scheduled freeze also runs while no
+master is connected (`outstation/freeze.go`, `connect`; not checked here). Only DSC go-dnp3's outstation freezes
 analog inputs (a g30 header in a freeze): the opendnp3 and dnp3py
-masters send it, DSC go-dnp3's master cannot.
+masters send it, the dscsystems adapter's master does not.
 
 ### Several outstations
 
@@ -223,8 +221,8 @@ go-dnp3's outstation only, through the library's `Config.ActivateConfig`,
 with g91v1. dnp3py's parser cannot frame g91v1 ("unknown_width"), so the
 activation status is not reported; the request succeeds by its IIN. Without
 an `ActivateConfig` handler DSC go-dnp3 would hand 31 to the management
-handler of 15..19 and answer PARAMETER_ERROR (v0.9.1
-`outstation/services.go`, unchanged since v0.8.2, `onManagement`).
+handler of 15..19 and answer PARAMETER_ERROR (v0.11.0
+`outstation/services.go`, `onManagement`).
 
 ### Broadcast
 
@@ -262,8 +260,9 @@ PERMISSION_DENIED without credentials and with a wrong password.
 ### Analog deadbands
 
 The DSC go-dnp3 master writes deadbands (g34v3) to the DSC go-dnp3
-outstation, which then holds back events of a smaller change. DSC go-dnp3's
-outstation refuses a read of group 34, and its master drops one. opendnp3's outstation refuses the write; dnp3py
+outstation, which then holds back events of a smaller change. DSC go-dnp3
+serves and reports a read of group 34 since v0.11.0; the adapter does not
+declare it yet. opendnp3's outstation refuses the write; dnp3py
 has no deadbands.
 
 ### Several controls in one request
@@ -356,32 +355,27 @@ not trust sees the connection close afterwards, and its error code differs
 by library; the self-test checks only that the operation fails. A master that does not trust the outstation
 fails to connect (`connect-failed`) with both.
 
-### DSC go-dnp3 (v0.9.1): its UDP outstation loses requests without a peer
+### DSC go-dnp3: its UDP outstation without a peer
 
-Without a configured peer, the outstation's first unsolicited response fails
-with "no UDP peer known yet". The session takes that for a lost connection
-and reconnects in a loop, while the readers of the abandoned sessions keep
-taking datagrams from the shared socket: requests go missing. The dscsystems
-adapter drops such a datagram instead of returning the error (as UDP would
-lose it), so the outstation works with or without `--udp-peer`. It also
-answers the first endpoint it hears from for its whole life.
+Up to v0.9.1 the outstation's first unsolicited response failed without a
+configured peer, the session reconnected in a loop, and requests went missing;
+it also answered only the first endpoint it heard from. v0.11.0 loses that
+response as UDP would, and answers each datagram to its sender
+(dscsystems/go-dnp3#16), so the adapter's workaround is gone and the
+outstation works with or without `--udp-peer`.
 
 ### DSC go-dnp3: file transfer
 
 The DSC go-dnp3 outstation serves a directory: entries report the file system's
 sizes (a directory its block size, 4096) and modification times as creation
 times. It handles one transfer at a time. GET_FILE_INFO is answered with the
-name the file handler gives, which for the library's directory handler is the
-last path element (`readme.txt`), not the name of the request (`/readme.txt`)
-that IEEE 1815-2012 4.4.18 asks for (`outstation/file.go`, `onGetFileInfo`):
-a known difference (`dscsystems-file-info-base-name`) of the `[files]
-file-info` check.
+name of the request (`/readme.txt`), as IEEE 1815-2012 4.4.18 asks, since
+v0.11.0 (dscsystems/go-dnp3#24); v0.9.1 answered with the last path element.
 
-### DSC go-dnp3: secure authentication, against itself only
+### DSC go-dnp3: secure authentication
 
-DSC go-dnp3 is the only stack in the images with SAv5, so it is checked against
-itself, which proves the exchange is self-consistent, not that it
-interoperates. Its MAC inputs agree with opendnp3's own SAv5 implementation
+It is checked against itself and, in both directions, against cB-Sigma dnp3
+(as a master since v0.11.0, below). Its MAC inputs agree with opendnp3's own SAv5 implementation
 (removed in 2016; commit `22047af20^`, `cpp/libs/src/secauth/`): the
 challenge-reply MAC is computed over the whole challenge fragment followed by
 the whole critical request; the key-status MAC over the whole key change
@@ -390,8 +384,8 @@ plaintext: the opendnp3 master wraps the key-status object as received,
 including its MAC value after a first key change, and its outstation compares
 only the part before the MAC; the DSC go-dnp3 master leaves the MAC out, and its
 outstation refuses more than seven octets after the object, so an
-opendnp3-style master fails every key change after the first. DSC go-dnp3 fixes
-the challenge at 32 octets and the session keys at 32 octets, has MAC
+opendnp3-style master fails every key change after the first. DSC go-dnp3
+sends challenges of 32 octets and fixes the session keys at 32 octets, has MAC
 algorithm 4 only, no aggressive mode, does not authenticate unsolicited
 responses, does not parse g120v7 in its master, and challenges every request
 but READ, CONFIRM and DELAY MEASURE.
@@ -449,9 +443,8 @@ instead of refused, and the class 0 response with secure authentication
 includes the g121 security statistics.
 
 The outstation challenges with 4 octets of challenge data; the DSC go-dnp3
-master accepts only 32 and so cannot operate it with secure authentication
-(a known bug of that master, reported as dscsystems/go-dnp3#22 with the fix
-in #23). The opendnp3 master reads the coarse restart
+master answers them since v0.11.0 (up to v0.9.1 it accepted only 32:
+dscsystems/go-dnp3#22), so the two stacks now authenticate each other. The opendnp3 master reads the coarse restart
 delay (g52v1, seconds) as milliseconds (`RestartOperationTask.cpp`).
 
 ### nfm-dnp3 (1.0.1)
@@ -549,13 +542,11 @@ The 2022 sources use the fixed-width integer types without including
 `<cstdint>`, which GCC 14 no longer provides through other headers. The
 Dockerfile passes `-include cstdint`.
 
-### DSC go-dnp3: FREEZE AND CLEAR clears only counters that have a frozen counter
+### DSC go-dnp3: FREEZE AND CLEAR of a counter without a frozen counter
 
-`Database.freezeRange` walks the indexes below the smaller of the number of
-counters and of frozen counters, and clears only those. The baseline's
-counter 2 has no frozen counter and keeps its value after FREEZE AND CLEAR;
-opendnp3 clears it. Listed in
-[tests/known-bugs.tsv](../tests/known-bugs.tsv).
+Up to v0.9.1 the outstation cleared only counters that have a frozen counter
+of the same index, so the baseline's counter 2 kept its value. v0.11.0 clears
+it, as opendnp3 does (dscsystems/go-dnp3#12).
 
 ### Frozen counter events: a freeze semantic and an event policy
 
@@ -605,7 +596,7 @@ Observed, stack by stack:
 
 | Outstation | A freeze that changes no frozen value | Generation setting | Events not yet polled |
 |------------|---------------------------------------|--------------------|-----------------------|
-| DSC go-dnp3 v0.9.1 | Raises a frozen counter event: `setFrozen` is told a freeze produced the value ([outstation/database.go](https://github.com/dscsystems/go-dnp3/blob/85d17c0b576d2942354d211cf278973525a0d98c/outstation/database.go#L399-L403), where a comment gives this as the design) | none | all kept |
+| DSC go-dnp3 v0.11.0 | Raises a frozen counter event: `setFrozen` is told a freeze produced the value ([outstation/database.go](https://github.com/dscsystems/go-dnp3/blob/017027df64269c41ae51f31a4914dbdde735291f/outstation/database.go#L511-L533), where a comment gives this as the design) | `DatabaseConfig.FrozenEventsOnChange` (off by default; the adapter leaves it off) | all kept |
 | opendnp3 3.1.2 | Raises none: the library's freeze detects the event ([FreezeRequestHandler.cpp](https://github.com/dnp3/opendnp3/blob/26b4c01e4839bbbda8866655e086471c4917ee53/cpp/lib/src/outstation/FreezeRequestHandler.cpp#L48-L60), default `EventMode::Detect`) | none: an application's `FreezeCounter` takes a mode, a master's freeze does not | all kept |
 | dnp3py 0.6.0 | Raises no frozen counter events at all | none | n/a |
 
@@ -663,20 +654,15 @@ Everything else the policy turns on only reports. With it, the `[address]`
 checks of `make features` pass and the three known bugs of the master address
 are gone.
 
-### DSC go-dnp3: an aggressive mode request is challenged
+### DSC go-dnp3: an aggressive mode request is refused
 
-DSC go-dnp3 v0.9.1 has no aggressive mode. IEEE 1815-2012 Table 7-8 (the
-Challenger state machine), row 20, has an outstation with aggressive mode
-disabled discard an aggressive mode request and answer error 4, Aggressive
-Mode Not Supported. The DSC go-dnp3 outstation instead challenges the request
-as it challenges any critical request
-([`outstation/security.go#L147-L190`](https://github.com/dscsystems/go-dnp3/blob/85d17c0b576d2942354d211cf278973525a0d98c/outstation/security.go#L147-L190)),
-and sends no error 4. A master that answers the challenge has the request,
-with its g120v3 and g120v9 objects, carried to the application layer, which
-does not know them (OBJECT_UNKNOWN); the cB-Sigma master then falls back to
-challenge-reply. `[sa-aggressive] an outstation without aggressive mode
-answers error 4` is a known bug (`dscsystems-aggressive-mode-challenged`),
-reported as [dscsystems/go-dnp3#28](https://github.com/dscsystems/go-dnp3/issues/28).
+DSC go-dnp3 has no aggressive mode. IEEE 1815-2012 Table 7-8 (the Challenger
+state machine), row 20, has an outstation with aggressive mode disabled
+discard an aggressive mode request and answer error 4, Aggressive Mode Not
+Supported. The outstation does so since v0.11.0
+([`outstation/security.go`](https://github.com/dscsystems/go-dnp3/blob/017027df64269c41ae51f31a4914dbdde735291f/outstation/security.go),
+`refuseAggressiveMode`); v0.9.1 challenged the request as any critical one
+([dscsystems/go-dnp3#28](https://github.com/dscsystems/go-dnp3/issues/28)).
 
 ### DSC go-dnp3 sets PARAMETER_ERROR only for a control of a point that does not exist
 
@@ -694,12 +680,17 @@ NEED_TIME again; a restart requested within the delay announced for the
 previous one is answered with the time left and ALREADY_EXECUTING. The
 restart cases therefore run on a fresh outstation for every adapter.
 
-### DSC go-dnp3's master: ranges and classes only, no restart delay, no ASSIGN CLASS
+### DSC go-dnp3's master: calls of v0.11.0 the adapter does not use yet
 
-`Session.ScanRange` reads start-stop ranges; there is no all-objects read of a
-group other than the classes. `Session.Restart` returns no delay. There is no
-call for ASSIGN CLASS. The capabilities `readAllObjectsClient`,
-`restartDelayClient` and `assignClassClient` are false for it.
+Up to v0.9.1 the master had no all-objects read of a group other than the
+classes, returned no delay from a restart, and had no call for ASSIGN CLASS,
+for a freeze without response, for an analog freeze, for a file append or for
+the management functions; it dropped g34, g50v4 and g121/g122. v0.11.0 has all
+of them (`ScanAll`, `RestartWithDelay`, `AssignClass`, `FreezeCountersNoReply`,
+`Freeze`, `AppendFile`, handlers for the objects). The adapter still works as on v0.9.1:
+the capabilities `readAllObjectsClient`, `restartDelayClient`,
+`assignClassClient` and the others stay false until it uses the calls and the
+self-tests exercise them.
 
 ### DSC go-dnp3's master confirms before its first request
 
@@ -788,9 +779,8 @@ time of a relative-time object null: such an object is taken at its value.
 v1.11.0 the File Descriptor (g70v7) of the answer carries the file name of the
 request (`/readme.txt`), as IEEE 1815-2012 4.4.18 asks, and since v0.12.0 the
 `[files] file-info` checks of `scripts/features.sh` ask for exactly that. The
-DSC go-dnp3 outstation (v0.8.2 and v0.9.1) answers with the last path element
-(`readme.txt`), a known difference in `tests/known-bugs.tsv`; cB-Sigma v0.3.2
-answers with the name of the request.
+DSC go-dnp3 outstation does so since v0.11.0 (v0.9.1 answered with the last
+path element, `readme.txt`), and cB-Sigma since v0.3.2.
 
 **The order of the attributes of a set.** The contract keeps the attributes in
 the order they arrived and does not fix that order: go-dnp3 serves g0v254 from

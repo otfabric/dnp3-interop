@@ -622,8 +622,7 @@ them). Object documents for groups 121 and 122: `value` the count, `flags`
 (the counter flags), `association`, `time` for g122v2. An outstation without
 secure authentication refuses g121 (`rejected`).
 
-DSC go-dnp3's master drops groups 121 and 122, so the dscsystems adapter reads
-them from the frames itself, from responses that carry nothing but them (a
+The dscsystems adapter reads groups 121 and 122 from the frames itself, from responses that carry nothing but them (a
 class poll that returns other events before them leaves them out).
 
 ## Several controls in one request
@@ -727,7 +726,7 @@ with `rejected` otherwise. Feature `activateConfigClient`. An outstation with
 delay), answers g91v1 and reports it with the `manage` event, `function` 31.
 An outstation without it refuses ACTIVATE_CONFIG with an IIN2 error and no
 `manage` event: opendnp3 and dnp3py with NO_FUNC_CODE_SUPPORT. (Without an
-ActivateConfig handler, DSC go-dnp3 v0.9.1 hands 31 to the management handler
+ActivateConfig handler, DSC go-dnp3 v0.11.0 hands 31 to the management handler
 of 15..19, which refuses it with PARAMETER_ERROR: `outstation/services.go`.)
 
 ## Broadcast

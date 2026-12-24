@@ -184,13 +184,13 @@ func parseOperation(op string, a args) (request, error) {
 			return nil, usagef("--start and --stop go together")
 		}
 		if !a.has("start") {
-			// A class read is the one all-objects read the library can send.
+			// A class read is the one all-objects read the adapter sends.
 			if g == 60 && v >= 1 && v <= 4 {
 				return func(ctx context.Context, s *master.Session, _ *result) error {
 					return s.ScanClasses(ctx, classMask([]int{int(v - 1)}))
 				}, nil
 			}
-			return nil, usagef("read without --start/--stop: the library's master cannot read all objects of a group")
+			return nil, usagef("read without --start/--stop: the adapter does not read all objects of a group")
 		}
 		start, err := a.uint16Flag("start", 0, 0, 65535)
 		if err != nil {
@@ -248,13 +248,13 @@ func parseOperation(op string, a args) (request, error) {
 			return s.DisableUnsolicited(ctx, classMask(c))
 		}, nil
 	case "assign-class":
-		return nil, usagef("assign-class: the library's master cannot send ASSIGN CLASS")
+		return nil, usagef("assign-class: the adapter does not send ASSIGN CLASS")
 	case "freeze":
 		if a.has("no-ack") {
-			return nil, usagef("--no-ack: the library's master cannot send a freeze without response")
+			return nil, usagef("--no-ack: the adapter does not send a freeze without response")
 		}
 		if group, err := a.integer("group", 20, 20, 30); err != nil || group != 20 {
-			return nil, usagef("--group: the library's master freezes counters (group 20) only")
+			return nil, usagef("--group: the adapter freezes counters (group 20) only")
 		}
 		clear := a.has("clear")
 		if a.has("at") {
@@ -665,7 +665,8 @@ func runClient(argv []string) int {
 		}
 	}
 	if op == "restart" {
-		// The library does not hand the announced delay to the caller.
+		// Session.Restart does not hand the announced delay to the caller
+		// (RestartWithDelay does, since v0.11.0; not used yet).
 		doc = append(doc, field{"restartDelayMs", nil})
 	}
 	if op == "attribute-read" {

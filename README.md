@@ -11,14 +11,14 @@ integrating third-party protocol stacks into production applications.
 | Adapter | Implementation | Language | Server (outstation) | Client (master) | Image |
 |---------|----------------|----------|:------:|:------:|-------|
 | `opendnp3` | [opendnp3](https://github.com/dnp3/opendnp3) 3.1.2 | C++ | yes | yes | `ghcr.io/otfabric/dnp3-interop-opendnp3` |
-| `dscsystems` | [DSC Systems go-dnp3](https://github.com/dscsystems/go-dnp3) v0.9.1 (experimental) | Go | yes | yes | `ghcr.io/otfabric/dnp3-interop-dscsystems` |
+| `dscsystems` | [DSC Systems go-dnp3](https://github.com/dscsystems/go-dnp3) v0.11.0 (experimental) | Go | yes | yes | `ghcr.io/otfabric/dnp3-interop-dscsystems` |
 | `dnp3py` | [dnp3py](https://github.com/craigpnnl/dnp3py) 0.6.0 | Python | yes ¹ | yes | `ghcr.io/otfabric/dnp3-interop-dnp3py` |
 | `cbsigma` | [cB-Sigma dnp3](https://github.com/cB-Sigma/dnp3) v0.3.2 | Go | yes | yes | `ghcr.io/otfabric/dnp3-interop-cbsigma` |
 | `nfmdnp3` | [nfm-dnp3](https://github.com/fxodell/dnp3py) 1.0.1 ² | Python | no | yes | `ghcr.io/otfabric/dnp3-interop-nfmdnp3` |
 
 The stacks do not all do the same: the opendnp3 master sends no `_NR`
 function, opendnp3's master synchronizes time only when the outstation asks for
-it, DSC go-dnp3's master reads only ranges and classes, and dnp3py's
+it, the DSC go-dnp3 adapter's master reads only ranges and classes, and dnp3py's
 outstation (¹) serves only the `dnp3py` fixture, the baseline within its
 limits. nfm-dnp3 (²) is a master over TCP only; version 1.0.1 has data link and
 application layer defects that break most exchanges with an outstation that

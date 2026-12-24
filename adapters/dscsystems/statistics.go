@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Security statistics (contract 1.2): the outstation serves them as DSC go-dnp3
-// does with secure authentication on; the library's master drops groups 121
-// and 122 (no handler knows the type), so the adapter reads them off the
-// wire, from responses that carry nothing else.
+// does with secure authentication on; as a master the adapter reads groups 121
+// and 122 off the wire, from responses that carry nothing else (the library
+// has a handler for them since v0.11.0, not used yet).
 
 package main
 

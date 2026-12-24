@@ -7,7 +7,7 @@ What a consumer can exercise against the published adapters today.
 | Category | Available to a consumer | Cross-stack self-test |
 |----------|-------------------------|-----------------------|
 | TCP connection lifecycle | connect, disconnect; one master at a time, a new connection replaces the old; reconnect by restarting the server container | connect, disconnect; a second connection is served and the first is closed, on every outstation |
-| Link layer | Addressing (outstation 1024, master 1); frames from another master address or to another outstation address are not answered | wrong outstation address, wrong master address (not by the DSC go-dnp3 outstation and master: known bug, see [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)); a control from another master address is not carried out (the DSC go-dnp3 and dnp3py outstations carry it out: known bugs) |
+| Link layer | Addressing (outstation 1024, master 1); frames from another master address or to another outstation address are not answered | wrong outstation address, wrong master address (see [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)); a control from another master address is not carried out (the dnp3py outstation carries it out: known bug) |
 | Integrity poll | Class 1, 2, 3 and 0 in one READ | yes, values and flags against the fixture |
 | Static data | Groups 1, 3, 10, 20, 21, 30, 40, 110 in the static variations of the fixture format, including the variations without flags and the 16-bit ones; all objects, ranges, and a specific variation | yes |
 | Event data | Groups 2, 4, 11, 22, 23, 32, 42 with and without time, caused by controls and freezes, in classes 1..3; confirmed events are not sent again; events the master did not confirm are sent again (1.5) | yes; unconfirmed events: the dnp3py master (`--no-confirm`) against every outstation (dnp3py's outstation loses them: known bug) |
@@ -45,8 +45,7 @@ What a consumer can exercise against the published adapters today.
 cB-Sigma dnp3 (`cbsigma`, both roles) is a second independent implementation,
 besides DSC go-dnp3, of most of the rows above that only DSC go-dnp3 provided:
 UDP, TLS and serial, file transfer with append and authentication, secure
-authentication v5 (against itself; the DSC go-dnp3 master refuses its 4-octet
-challenges, a known bug of that master), security statistics as master, FREEZE AT TIME, the link layer,
+authentication v5 (against itself and DSC go-dnp3), security statistics as master, FREEZE AT TIME, the link layer,
 broadcast, management functions as master, ACTIVATE CONFIG and several
 outstations on one port. Its gaps and known bugs are in
 [docs/CAPABILITIES.md](docs/CAPABILITIES.md) and
