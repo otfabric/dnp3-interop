@@ -11,7 +11,7 @@
 # Docker Hub serves exactly the same images; CI uses one to stay clear of
 # Docker Hub's pull rate limit (see the Makefile).
 ARG BASE_REGISTRY=docker.io/library
-ARG PYTHON_DIGEST=sha256:03d49e06b761277805c529646a538515c22d7b1e2240fc62b704b0e027a2ae2e
+ARG PYTHON_DIGEST=sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a74dbac397b46c70b020331084d0
 # The snapshot of the Debian archive the security updates below come from
 # (versions.yaml debian_snapshot; CONTRIBUTING.md).
 ARG DEBIAN_SNAPSHOT=20261213T203358Z
