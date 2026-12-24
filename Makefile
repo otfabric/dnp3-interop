@@ -93,7 +93,7 @@ documents: ## Run the self-tests keeping every document, and validate them again
 # Python packages are pinned with their hashes in scripts/requirements*.txt.
 SHELLCHECK_IMAGE ?= $(TOOLS_REGISTRY)/koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d
 HADOLINT_IMAGE   ?= $(TOOLS_REGISTRY)/hadolint/hadolint:v2.15.1@sha256:32dac94127fd60b7b7e3fbfc65e1383b9b5e25c9bfd7b8536de7a539fe68a12d
-PYTHON_IMAGE     ?= $(TOOLS_REGISTRY)/library/python:3.12.16-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+PYTHON_IMAGE     ?= $(TOOLS_REGISTRY)/library/python:3.12.16-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
 BATS_IMAGE       ?= $(TOOLS_REGISTRY)/bats/bats:1.14.0@sha256:5322b877351fda0cc435de8c6116de7d0a2ec79d7c680132a0ef329a633bc66f
 PIP_INSTALL      := pip install -q --root-user-action=ignore --disable-pip-version-check --require-hashes --only-binary=:all: -r
 
@@ -130,7 +130,7 @@ test-scripts: ## Unit tests of the shell helpers and check-versions.sh (bats, in
 # Dockerfiles; scripts/check-versions.sh checks it), so the tests and
 # govulncheck see the Go of the images. The module cache is a Docker volume.
 
-GO_IMAGE ?= $(BASE_REGISTRY)/golang:1.27.5-trixie@sha256:0927a69e8e51ee2a7c8a9eebd81faf0dc9b363f3192a7e84f8c9b41635565f3c
+GO_IMAGE ?= $(BASE_REGISTRY)/golang:1.27.5-trixie@sha256:9e90ede802d84ae4c908cea5ebd9751386bd5c925d94e51c45b38844341e4e50
 GOVULNCHECK_VERSION ?= v1.9.0
 GO_MODULES := adapters/cbsigma adapters/dscsystems own/go-dnp3
 # The modules with fuzz targets, and how long each target runs.
