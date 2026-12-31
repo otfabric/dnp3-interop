@@ -4,6 +4,7 @@ package main
 
 import (
 	"bytes"
+	"strings"
 	"testing"
 )
 
@@ -17,6 +18,11 @@ func TestIndexList(t *testing.T) {
 	}{
 		{"3,17,200", []byte{30, 0, 0x17, 3, 3, 17, 200}},
 		{"0, 256,299", []byte{1, 0, 0x28, 3, 0, 0, 0, 0, 1, 43, 1}},
+		// 255 indexes, the most: the count still fits its octet.
+		{strings.TrimSuffix(strings.Repeat("7,", 255), ","),
+			append([]byte{2, 0, 0x17, 255}, bytes.Repeat([]byte{7}, 255)...)},
+		{"256" + strings.Repeat(",7", 254),
+			append([]byte{3, 0, 0x28, 255, 0, 0, 1}, bytes.Repeat([]byte{7, 0}, 254)...)},
 	} {
 		g := c.want[0]
 		got, err := indexList(g, 0, args{"indexes": c.indexes})

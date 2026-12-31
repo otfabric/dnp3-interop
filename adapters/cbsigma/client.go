@@ -127,16 +127,21 @@ func indexList(group, variation uint8, a args) ([]byte, error) {
 		indexes[i] = uint16(n)
 		wide = wide || n > 255
 	}
+	// The count is at most 255 (checked above): it is counted up in its
+	// low octet, so no conversion can truncate it. A narrow index is its
+	// little-endian encoding without the high octet, which is zero.
 	if !wide {
-		b := []byte{group, variation, dnp3.Q8Index8, byte(len(indexes))}
+		b := []byte{group, variation, dnp3.Q8Index8, 0}
 		for _, x := range indexes {
-			b = append(b, byte(x))
+			b = binary.LittleEndian.AppendUint16(b, x)[:len(b)+1]
+			b[3]++
 		}
 		return b, nil
 	}
-	b := binary.LittleEndian.AppendUint16([]byte{group, variation, dnp3.Q16Index16}, uint16(len(indexes)))
+	b := []byte{group, variation, dnp3.Q16Index16, 0, 0}
 	for _, x := range indexes {
 		b = binary.LittleEndian.AppendUint16(b, x)
+		b[3]++
 	}
 	return b, nil
 }

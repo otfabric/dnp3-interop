@@ -46,6 +46,7 @@ Hardening of the harness itself: no image changes in what it does, the contract 
 - dnp3py (craigpnnl) and nfm-dnp3 (fxodell) were checked for being one engine counted twice, as their names collide: they are two independent engines. The evidence, from their source distributions, is in docs/COMPATIBILITY.md (Independent engines).
 - The Release and Release qualification workflows grant each job only the permissions it needs: nothing by default, `packages: write` only where images or manifests are pushed, `contents: write` only where the release is created or written to.
 - OT Fabric engineering policy 1.12 (from 1.11); its new rule, DOC-009, applies to protocol libraries, not to this repository.
+- The cbsigma adapter builds the header of `read --indexes` without narrowing integer conversions, which static analysis could not prove safe; the bytes are the same, now tested up to the limit of 255 indexes in both index sizes.
 
 ---
 
