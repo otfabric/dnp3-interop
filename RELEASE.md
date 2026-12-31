@@ -5,7 +5,7 @@
 1. Write the notes of the version below and set `interop_version` in `versions.yaml` to it, in the same change. `make validate` (and CI) fails when RELEASE.md has no notes for `interop_version`.
 2. `make ci` on the commit to release.
 3. Run the `Release` workflow on `main` from the Actions tab and pick the bump (`patch` by default, `minor` or `major`) that gives `vX.Y.Z`, or push the tag `vX.Y.Z` yourself. The release workflow runs one job on an amd64 runner and one on an arm64 runner: each validates (including the notes of the tag), builds every image natively with `ADAPTER_VERSION` set to the tag, runs the smoke and cross-stack self-tests on those images and pushes exactly those of the published adapters (opendnp3, dscsystems, dnp3py, cbsigma, nfmdnp3: `PUBLISHED_ADAPTERS` in the Makefile) to GHCR as `<image>:vX.Y.Z-amd64` and `-arm64`. A last job joins the two into the multi-arch `<image>:vX.Y.Z` and creates the GitHub release with `manifest.json` (upstream pins, the digests of the multi-arch images, and under `localOnly` the dnp3c pin and how to build it) and `checksums.txt`.
-4. The release workflow then runs the **Release qualification** workflow on what it published: the smoke and cross-stack self-tests again, natively on both architectures, against the images in the registry; a compatibility report from their documents; a Trivy vulnerability scan and a CycloneDX SBOM of every published image and architecture. It attaches `compatibility-report.md`, `vulnerabilities.md`, `sboms.tar.gz` and `vulnerability-scans.tar.gz` to the release. Run it by hand (Actions → Release qualification) to qualify an earlier release again; vulnerability findings are recorded, not gated on.
+4. The release workflow then runs the **Release qualification** workflow on what it published: the smoke and cross-stack self-tests again, natively on both architectures, against the images in the registry; a compatibility report from their documents; a Trivy vulnerability scan and a CycloneDX SBOM of every published image and architecture. It attaches `compatibility-report.md`, the per-case results of each architecture's self-test (`results-amd64.json`, `results-arm64.json`, interop-result-v1), `vulnerabilities.md`, `sboms.tar.gz` and `vulnerability-scans.tar.gz` to the release. Run it by hand (Actions → Release qualification) to qualify an earlier release again; vulnerability findings are recorded, not gated on.
 5. Consumers pin the digests from `manifest.json`, and build the dnp3c image from the tag (`make image-dnp3c VERSION=vX.Y.Z`).
 
 The notes are the body of the GitHub release, followed by the image digests
@@ -26,6 +26,26 @@ manual workflow and no releases (`own/go-dnp3/README.md`).
 | Contract or fixture format changed incompatibly | major |
 | New operation, behaviour, fixture, adapter or document field | minor |
 | Upstream pin, base image or bug fix with unchanged contract | patch |
+
+---
+
+## v0.13.4
+
+**Date:** 2026-12-31
+**Previous release:** v0.13.3
+
+Hardening of the harness itself: no image changes in what it does, the contract stays 1.6 and the capabilities are unchanged.
+
+### Added
+
+- The Release qualification attaches the per-case results of the self-tests of each architecture, `results-amd64.json` and `results-arm64.json` (interop-result-v1), to the GitHub release. A release can now be compared case by case with an earlier one after the 90 days the run's artifacts are kept.
+- `engines:` in `versions.yaml` names the protocol engine of every role of every implementation, and `scripts/check-versions.sh` fails when a role has none, and counts the independent engines per role by those names: five as master, four as outstation.
+
+### Changed
+
+- dnp3py (craigpnnl) and nfm-dnp3 (fxodell) were checked for being one engine counted twice, as their names collide: they are two independent engines. The evidence, from their source distributions, is in docs/COMPATIBILITY.md (Independent engines).
+- The Release and Release qualification workflows grant each job only the permissions it needs: nothing by default, `packages: write` only where images or manifests are pushed, `contents: write` only where the release is created or written to.
+- OT Fabric engineering policy 1.12 (from 1.11); its new rule, DOC-009, applies to protocol libraries, not to this repository.
 
 ---
 

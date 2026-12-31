@@ -179,6 +179,42 @@ for name in ${published_adapters}; do
     [[ -n "$(impl "${name}" published)" ]] || { echo "FAIL ${name}: in PUBLISHED_ADAPTERS, not an implementation in versions.yaml"; status=1; }
 done
 
+# Engines: every role of an implemented implementation names its protocol
+# engine under engines:, and no engine is named for a role it does not have.
+# The independent engines are counted per role by these names, so two
+# packages of one engine count once (docs/COMPATIBILITY.md#independent-engines).
+# engine <name> <role>: the engine of that role, without quotes.
+engine() {
+    awk -v n="$1" -v r="$2:" '
+        /^[^ #]/ { inside = ($0 ~ /^implementations:/); next }
+        !inside { next }
+        /^  [A-Za-z0-9_-]+:[[:space:]]*$/ { cur = $1; sub(/:$/, "", cur); eng = 0; next }
+        cur != n { next }
+        /^    [a-z0-9_]+:/ { eng = ($1 == "engines:"); next }
+        eng && /^      [a-z]+:/ && $1 == r { v = $0; sub(/^ *[a-z]+: */, "", v); gsub(/"/, "", v); print v; exit }' versions.yaml
+}
+declare -A engines_of_role=()
+while read -r name; do
+    [[ "$(impl "${name}" status)" == implemented ]] || continue
+    roles=" $(impl "${name}" roles | tr -d '[],') "
+    for role in server client; do
+        e="$(engine "${name}" "${role}")"
+        if [[ "${roles}" == *" ${role} "* ]]; then
+            if [[ -n "${e}" ]]; then
+                echo "ok   ${name} ${role} engine: ${e}"
+                engines_of_role[${role}]+="${e%%,*}"$'\n'
+            else
+                echo "FAIL ${name}: role ${role} names no engine under engines:"; status=1
+            fi
+        elif [[ -n "${e}" ]]; then
+            echo "FAIL ${name}: an engine for role ${role}, which is not in its roles"; status=1
+        fi
+    done
+done < <(impl_names)
+for role in server client; do
+    echo "ok   independent ${role} engines: $(printf '%s' "${engines_of_role[${role}]:-}" | sed '/^$/d' | sort -u | wc -l | tr -d ' ')"
+done
+
 # Tooling: the images and versions of the Makefile and scripts/qualify.sh
 mk() { sed -nE "/^$1 +[?:]?= /{s|^$1 +[?:]?= (.*)$|\1|p;q;}" Makefile; }
 for tool in SHELLCHECK HADOLINT PYTHON BATS; do

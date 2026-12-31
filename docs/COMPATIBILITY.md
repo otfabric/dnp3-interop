@@ -41,6 +41,40 @@ opendnp3's configure step downloads its own dependencies (asio 1.16.0 and two
 Automatak helper libraries at fixed commits) and checks them against the SHA-1
 hashes in its `deps/*.cmake`; they are recorded in `versions.yaml`.
 
+## Independent engines
+
+Five independent protocol engines as master (opendnp3, DSC Systems go-dnp3,
+cB-Sigma dnp3, dnp3py, nfm-dnp3) and four as outstation (the same without
+nfm-dnp3, which has no outstation). `engines:` in
+[versions.yaml](../versions.yaml) names the engine of every role, and
+`scripts/check-versions.sh` counts them by those names, so two packages of
+one engine would count once.
+
+dnp3py and nfm-dnp3 are both pure-Python DNP3 stacks whose names collide —
+nfm-dnp3's repository is `fxodell/dnp3py` and it installs as the import name
+`dnp3py`, which is the PyPI name of craigpnnl's package (installed as
+`dnp3`) — so we checked whether they are one engine counted twice. They are
+not. On 2026-12-31 we read the source distributions of the pinned versions
+(`dnp3py-0.6.0.tar.gz`, SHA-256 `bfdba416…2bafb`; `nfm_dnp3-1.0.1.tar.gz`,
+SHA-256 `94732408…ab6d7`), without running them:
+
+- Separate authors and repositories; neither lists the other as a
+  dependency (both have no runtime dependencies), vendors it or names it as
+  its origin.
+- Different designs: dnp3py has an asyncio master and outstation, a
+  state-machine frame parser, an event database and a MESA DER profile
+  (about 20,700 lines without tests); nfm-dnp3 has a master only, over a
+  blocking socket guarded by a lock (about 5,600 lines).
+- Of the source without tests, 37 six-line windows in common out of 15,079
+  and 4,194, every one a table of the standard (function codes, quality
+  flags); 7 class names in common out of 233 and 42, all named after the
+  standard (`DataLinkFrame`, `TransportSegment`, `QualifierCode`, …). Both
+  CRC-16/DNP routines are the usual table-driven form with polynomial 0xA6BC,
+  written differently.
+
+This is an independent implementation of the same standard, not shared
+code. It is not evidence that either stack is correct.
+
 ## Protocol violations and implementation choices
 
 Interoperability tests must distinguish protocol violations from
