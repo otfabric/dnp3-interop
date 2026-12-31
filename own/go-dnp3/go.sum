@@ -1,4 +1,4 @@
-github.com/otfabric/go-dnp3 v1.27.0 h1:BKvnPRYSDEHMreYFClfogcCcy/nMESGYBcg/0NH9A4Y=
-github.com/otfabric/go-dnp3 v1.27.0/go.mod h1:WxFpJN7U/Gb0vbpwzZ35MLmdiCY+2J/pMtGkOZICU2U=
+github.com/otfabric/go-dnp3 v1.28.0 h1:wAD2NfI9zsIE9W2dNp8DyhRIZD4Sy7mmALjj4wqx1wQ=
+github.com/otfabric/go-dnp3 v1.28.0/go.mod h1:WxFpJN7U/Gb0vbpwzZ35MLmdiCY+2J/pMtGkOZICU2U=
 golang.org/x/sys v0.49.0 h1:XbzkgYJHdqh/8m2Uu0W/dQv8nktxx4BFHp1M0gROTXA=
 golang.org/x/sys v0.49.0/go.mod h1:hNLxWAXmnKAxqDtdwIYC4bM9oQPEecfsnNMuSxOs3og=
