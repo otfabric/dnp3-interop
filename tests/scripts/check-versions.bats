@@ -145,3 +145,48 @@ change() {
     [ "$status" -eq 1 ]
     [[ "$output" == *"FAIL opendnp3: no wheel_sha256, module_sum or source_sha256"* ]]
 }
+
+@test "the independent engines are counted per role" {
+    run "${COPY}/scripts/check-versions.sh"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"ok   independent server engines: 4"* ]]
+    [[ "$output" == *"ok   independent client engines: 5"* ]]
+}
+
+@test "a role without an engine fails" {
+    change versions.yaml '/client: "nfm-dnp3/d'
+    run "${COPY}/scripts/check-versions.sh"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"FAIL nfmdnp3: role client names no engine under engines:"* ]]
+}
+
+@test "an engine for a role the implementation lacks fails" {
+    change versions.yaml 's/^      client: "nfm-dnp3 (fxodell), import name dnp3py"$/&\
+      server: "nfm-dnp3 (fxodell)"/'
+    run "${COPY}/scripts/check-versions.sh"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"FAIL nfmdnp3: an engine for role server, which is not in its roles"* ]]
+}
+
+@test "two packages of one engine count once" {
+    change versions.yaml 's/^      client: "nfm-dnp3 (fxodell), import name dnp3py"$/      client: "dnp3py (craigpnnl), import name dnp3"/'
+    run "${COPY}/scripts/check-versions.sh"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"ok   independent client engines: 4"* ]]
+}
+
+@test "an implementation that is not an independent engine is not counted" {
+    change versions.yaml '/^  cbsigma:$/,/^  [a-z0-9]*:$/s/^    independent_engine: true$/    independent_engine: false/'
+    run "${COPY}/scripts/check-versions.sh"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"ok   independent server engines: 3"* ]]
+    [[ "$output" == *"ok   independent client engines: 4"* ]]
+}
+
+@test "a comment after an engine name is not part of it" {
+    change versions.yaml 's/^      client: "nfm-dnp3 (fxodell), import name dnp3py"$/      client: "dnp3py (craigpnnl)"   # same engine/'
+    run "${COPY}/scripts/check-versions.sh"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"ok   nfmdnp3 client engine: dnp3py (craigpnnl)"$'\n'* ]]
+    [[ "$output" == *"ok   independent client engines: 4"* ]]
+}

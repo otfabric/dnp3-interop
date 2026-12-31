@@ -5,8 +5,10 @@ run-name: "Release qualification of ${{ inputs.tag }}"
 # self-tests run again against exactly the images in the registry, natively on
 # linux/amd64 and linux/arm64, and produce a compatibility report; every
 # published image is scanned for vulnerabilities and gets a CycloneDX SBOM per
-# architecture. The report, the scan summary, the scan results and the SBOMs
-# are attached to the GitHub release.
+# architecture. The report, the per-case results of the self-tests
+# (results-<arch>.json, interop-result-v1), the scan summary, the scan results
+# and the SBOMs are attached to the GitHub release, so that a release can be
+# compared case by case with an earlier one after the run's artifacts expire.
 #
 # The release workflow calls this after it has published a release; run it by
 # hand to qualify an earlier release again. The tooling (scripts/) is this
@@ -14,6 +16,10 @@ run-name: "Release qualification of ${{ inputs.tag }}"
 # release's own, so the images are tested against what they were built with.
 # Vulnerability findings are recorded, not gated on (SECURITY.md); a failing
 # self-test fails the qualification after its report has been attached.
+# Checks this workflow's scripts have and an earlier release's images were not
+# built for are not tested on those images, and the report says so: the smoke
+# check of a NaN value (scripts/nan-outstation.py) runs only on adapters of
+# v0.13.4 or later.
 on:
   workflow_dispatch:
     inputs:
@@ -34,8 +40,9 @@ on:
         type: boolean
         default: true
 
+# Least privilege: only the job that attaches to the release may write.
 permissions:
-  contents: write   # attach the results to the release
+  contents: read
 
 env:
   REGISTRY: ghcr.io/otfabric
@@ -136,6 +143,8 @@ jobs:
     runs-on: ubuntu-24.04
     needs: [selftest, scan]
     if: always() && inputs.upload
+    permissions:
+      contents: write   # attach the results to the release
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -154,6 +163,11 @@ jobs:
               echo
             done
           } > out/compatibility-report.md
+          # The per-case outcomes (interop-result-v1) of each architecture's self-test.
+          for arch in amd64 arm64; do
+            f="artifacts/qualify-selftest-${arch}/reports/results.json"
+            if [[ -f "${f}" ]]; then cp "${f}" "out/results-${arch}.json"; else echo "::warning::no results.json for linux/${arch}"; fi
+          done
           cp artifacts/qualify-scan/vulnerabilities.md out/ 2>/dev/null || echo "The scan produced no summary." > out/vulnerabilities.md
           # tar does not expand wildcards when it creates an archive: the shell does.
           shopt -s nullglob

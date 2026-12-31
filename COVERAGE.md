@@ -50,7 +50,9 @@ broadcast, management functions as master, ACTIVATE CONFIG and several
 outstations on one port. Its gaps and known bugs are in
 [docs/CAPABILITIES.md](docs/CAPABILITIES.md) and
 [tests/known-bugs.tsv](tests/known-bugs.tsv). nfm-dnp3 (`nfmdnp3`) is a
-master over TCP only.
+master over TCP only, with an engine of its own, not dnp3py's: five
+independent engines as master, four as outstation
+([docs/COMPATIBILITY.md](docs/COMPATIBILITY.md#independent-engines)).
 
 ## Not provided on purpose
 

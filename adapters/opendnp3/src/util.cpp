@@ -19,13 +19,35 @@ namespace
 std::mutex out_mutex;
 } // namespace
 
-void emit(const json& doc)
+namespace
 {
+// nlohmann::json prints a NaN or an infinity as null: such a document is
+// checked for them first.
+bool all_finite(const json& j)
+{
+    if (j.is_number_float())
+        return std::isfinite(j.get<double>());
+    if (j.is_structured())
+        for (const auto& item : j)
+            if (!all_finite(item))
+                return false;
+    return true;
+}
+} // namespace
+
+bool emit(const json& doc)
+{
+    if (!all_finite(doc))
+    {
+        logf("cannot encode document: a value is NaN or infinite");
+        return false;
+    }
     const auto line = doc.dump(-1, ' ', false, json::error_handler_t::replace);
     std::lock_guard<std::mutex> lock(out_mutex);
     std::fwrite(line.data(), 1, line.size(), stdout);
     std::fputc('\n', stdout);
     std::fflush(stdout);
+    return true;
 }
 
 void logf(const char* format, ...)

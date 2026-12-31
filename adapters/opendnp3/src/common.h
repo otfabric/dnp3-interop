@@ -41,8 +41,9 @@ struct UsageError
     std::string message;
 };
 
-// Prints one JSON document on one line of stdout (thread-safe).
-void emit(const json& doc);
+// Prints one JSON document on one line of stdout (thread-safe); false,
+// printing nothing, when a value is NaN or infinite, which JSON cannot carry.
+bool emit(const json& doc);
 // Diagnostics on stderr.
 void logf(const char* format, ...) __attribute__((format(printf, 1, 2)));
 

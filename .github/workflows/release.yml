@@ -23,9 +23,9 @@ concurrency:
   group: release
   cancel-in-progress: false
 
+# Least privilege: read by default; each job asks for what it needs beyond.
 permissions:
-  contents: write   # create the GitHub release
-  packages: write   # push to GHCR
+  contents: read
 
 env:
   REGISTRY: ghcr.io/otfabric
@@ -42,6 +42,8 @@ jobs:
   version:
     name: Resolve version
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
     outputs:
       tag: ${{ steps.resolve.outputs.tag }}
     steps:
@@ -91,6 +93,9 @@ jobs:
     needs: version
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write   # push the per-architecture images to GHCR
     strategy:
       fail-fast: true
       matrix:
@@ -140,6 +145,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     needs: [version, build]
+    permissions:
+      contents: write   # create the GitHub release and its tag
+      packages: write   # push the multi-arch manifests to GHCR
     env:
       VERSION: ${{ needs.version.outputs.tag }}
     steps:
@@ -275,10 +283,12 @@ jobs:
 
   # Qualification of what was just published: the self-tests again against the
   # registry's images, a compatibility report, a vulnerability scan and SBOMs,
-  # all attached to the release.
+  # all attached to the release, with the per-case results (results-<arch>.json).
   qualify:
     name: Release qualification
     needs: [version, release]
+    permissions:
+      contents: write   # its attach job uploads to the release; its other jobs read only
     uses: ./.github/workflows/qualify.yml
     with:
       tag: ${{ needs.version.outputs.tag }}

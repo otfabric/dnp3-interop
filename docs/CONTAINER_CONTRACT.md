@@ -992,5 +992,10 @@ needs no checkout of this repository and cannot drift from the image.
   know.
 - A number with no fractional part is printed without one (`42`, not
   `42.0`), so that every adapter prints the same text for the same value.
+- JSON has no NaN or infinity. A client result with such a value (a
+  floating-point variation can carry one) is not printed: the client prints a
+  result document with `ok` false and the error code `failed` instead, and
+  exits 1. A server event with such a value is logged on stderr and not
+  printed. (Contract 1.6; adapters from v0.13.4.)
 - Every wait is bounded: by `--timeout-ms`, `--connect-timeout-ms` or the
   duration flags. No client operation runs indefinitely.
