@@ -931,7 +931,21 @@ int run_client(const std::vector<std::string>& argv)
     if (op == "restart")
         doc["restartDelayMs"] = s.restartDelayMs ? json(*s.restartDelayMs) : json(nullptr);
     doc["elapsedMs"] = duration_cast<milliseconds>(steady_clock::now() - started).count();
-    emit(doc);
+    if (!emit(doc))
+    {
+        // Never a success without its document: the operation failed.
+        emit(json{{"schemaVersion", doc["schemaVersion"]},
+                  {"adapter", doc["adapter"]},
+                  {"operation", doc["operation"]},
+                  {"ok", false},
+                  {"error",
+                   {{"code", "failed"}, {"message", "the result cannot be printed as JSON (a value is NaN or infinite)"}}},
+                  {"connected", doc["connected"]},
+                  {"iin", nullptr},
+                  {"objects", json::array()},
+                  {"elapsedMs", doc["elapsedMs"]}});
+        return kExitFailed;
+    }
 
     if (!failure)
         return kExitOK;

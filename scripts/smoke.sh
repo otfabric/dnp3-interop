@@ -285,6 +285,28 @@ doc=$(run_client "${ADAPTER}" integrity-poll --host "no-such-host-${RUN_ID}" --c
 if [[ "${CLIENT_EXIT}" == 3 ]] && jq -e '.ok == false and .error.code == "connect-failed" and .connected == false' <<<"${doc}" >/dev/null 2>&1
 then ok "connect failure: exit 3 and a result document"; else fail "connect failure: exit ${CLIENT_EXIT}, ${doc}"; fi
 
+# ---- a value JSON cannot carry is a failure, never a silent success ----
+# scripts/nan-outstation.py answers a READ with a g30v5 point whose value is
+# NaN. The master must print one valid result document with ok false and exit
+# 1: not exit 0 with no document, a NaN token or null for the value. It runs
+# in the pinned Python image of the tooling (versions.yaml), its source passed
+# on the command line, so nothing is mounted.
+if jq -e '.roles.client == true' <<<"${caps}" >/dev/null 2>&1; then
+    nan_image="${PYTHON_IMAGE:-${TOOLS_REGISTRY:-docker.io}/$(sed -nE 's|^  python: "([^"]+)".*$|\1|p' "${ROOT}/versions.yaml")}"
+    nan_name="nan-${ADAPTER}-${RUN_ID}"
+    docker run -d --name "${nan_name}" --network "${NETWORK}" --label "dnp3-interop.run=${RUN_ID}" \
+        "${nan_image}" python3 -I -c "$(cat "${ROOT}/scripts/nan-outstation.py")" >/dev/null
+    if wait_for 30 docker exec "${nan_name}" python3 -c 'import socket; socket.create_connection(("127.0.0.1", 20000), 1).close()'; then
+        doc=$(run_client "${ADAPTER}" integrity-poll --host "${nan_name}" --timeout-ms 5000); CLIENT_EXIT=$?
+        if [[ "${CLIENT_EXIT}" == 1 ]] && [[ $(wc -l <<<"${doc}") -eq 1 ]] \
+            && jq -e '.ok == false and .error.code == "failed" and .connected == true' <<<"${doc}" >/dev/null 2>&1
+        then ok "a NaN value: exit 1 and a failure document"; else fail "a NaN value: exit ${CLIENT_EXIT}, ${doc}"; fi
+    else
+        fail "the NaN outstation did not start"
+    fi
+    docker rm -f "${nan_name}" >/dev/null 2>&1
+fi
+
 # ---- server: readiness, events, operations, clean stop ----
 SERVER_FIXTURE_ARGS=()
 [[ "${SERVER_ADAPTER}" == "${ADAPTER}" ]] && SERVER_FIXTURE_ARGS=("${FIXTURE_ARGS[@]}")

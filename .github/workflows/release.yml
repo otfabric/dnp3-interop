@@ -23,8 +23,9 @@ concurrency:
   group: release
   cancel-in-progress: false
 
-# Least privilege: nothing by default; each job asks for what it needs.
-permissions: {}
+# Least privilege: read by default; each job asks for what it needs beyond.
+permissions:
+  contents: read
 
 env:
   REGISTRY: ghcr.io/otfabric

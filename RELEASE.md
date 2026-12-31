@@ -34,22 +34,23 @@ manual workflow and no releases (`own/go-dnp3/README.md`).
 **Date:** 2026-12-31
 **Previous release:** v0.13.3
 
-Hardening of the harness itself. The images change only where a client result cannot be printed as JSON (see Fixed); the contract stays 1.6 and the capabilities are unchanged.
+Hardening of the harness itself. The images change only where a result cannot be printed as JSON (see Fixed); the contract stays 1.6 and the capabilities are unchanged.
 
 ### Added
 
 - The Release qualification attaches the per-case results of the self-tests of each architecture, `results-amd64.json` and `results-arm64.json` (interop-result-v1), to the GitHub release. A release can now be compared case by case with an earlier one after the 90 days the run's artifacts are kept.
 - The smoke test checks that every operation of the contract an image does not list, and every flag of a feature it declares false (20 more flags, from `--mode direct-no-ack` to `--sa-aggressive`), is a usage error (exit 2) that sends nothing. Every adapter already did so; this keeps it.
+- TESTING.md: what the repository tests, with which command and in which workflow.
 - `engines:` in `versions.yaml` names the protocol engine of every role of every implementation, and `scripts/check-versions.sh` fails when a role has none, and counts the independent engines per role by those names: five as master, four as outstation.
 
 ### Fixed
 
-- A client result that JSON cannot carry (an analog value that is NaN or infinite, which a floating-point variation can hold) no longer passes silently: the dscsystems and cbsigma adapters printed no document and exited 0, the dnp3py and nfmdnp3 adapters printed a line that is no JSON. They now print a result document with `ok` false and the error code `failed`, and exit 1. The opendnp3 adapter prints such a value as null, as before.
+- A client result that JSON cannot carry (an analog value that is NaN or infinite, which a floating-point variation can hold) no longer passes silently. The dscsystems and cbsigma adapters printed no document and exited 0; the dnp3py and nfmdnp3 adapters printed a line that is no JSON; the opendnp3 adapter printed the value as null with `ok` true. Every adapter now prints a result document with `ok` false and the error code `failed`, and exits 1. A server event with such a value is not printed and is logged on stderr. The smoke test checks it against a scripted outstation that sends a NaN (`scripts/nan-outstation.py`), a check every adapter of v0.13.3 fails.
 
 ### Changed
 
 - dnp3py (craigpnnl) and nfm-dnp3 (fxodell) were checked for being one engine counted twice, as their names collide: they are two independent engines. The evidence, from their source distributions, is in docs/COMPATIBILITY.md (Independent engines).
-- The Release and Release qualification workflows grant each job only the permissions it needs: nothing by default, `packages: write` only where images or manifests are pushed, `contents: write` only where the release is created or written to.
+- The Release and Release qualification workflows grant each job only the permissions it needs: `contents: read` by default, `packages: write` only where images or manifests are pushed, `contents: write` only where the release is created or written to.
 - OT Fabric engineering policy 1.12 (from 1.11); its new rule, DOC-009, applies to protocol libraries, not to this repository.
 - The cbsigma adapter builds the header of `read --indexes` without narrowing integer conversions, which static analysis could not prove safe; the bytes are the same, now tested up to the limit of 255 indexes in both index sizes.
 
