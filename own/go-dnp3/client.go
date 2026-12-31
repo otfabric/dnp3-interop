@@ -1111,8 +1111,12 @@ func runClient(argv []string) int {
 			doc = append(doc, field{"fileStatus", nil})
 		}
 	}
-	doc = append(doc, field{"elapsedMs", time.Since(started).Milliseconds()})
-	emit(doc)
+	elapsed := time.Since(started).Milliseconds()
+	doc = append(doc, field{"elapsedMs", elapsed})
+	if !emit(doc) {
+		emit(unencodable(op, connected, elapsed))
+		return exitFailed
+	}
 
 	switch {
 	case fail == nil:

@@ -16,6 +16,10 @@ run-name: "Release qualification of ${{ inputs.tag }}"
 # release's own, so the images are tested against what they were built with.
 # Vulnerability findings are recorded, not gated on (SECURITY.md); a failing
 # self-test fails the qualification after its report has been attached.
+# Checks this workflow's scripts have and an earlier release's images were not
+# built for are not tested on those images, and the report says so: the smoke
+# check of a NaN value (scripts/nan-outstation.py) runs only on adapters of
+# v0.13.4 or later.
 on:
   workflow_dispatch:
     inputs:

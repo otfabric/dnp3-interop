@@ -200,10 +200,14 @@ declared_false analogFreezeClient && expect_exit 2 "freeze --group 30 without th
     client freeze --host nowhere --group 30
 declared_false readAllObjectsClient && expect_exit 2 "read of all objects without the feature" "${IMAGE}" \
     client read --host nowhere --group 1 --variation 0
+# A variation other than 0 and, for --broadcast, a mode the image has: the
+# only reason left for a usage error is the missing feature.
 declared_false indexReadClient && expect_exit 2 "read --indexes without the feature" "${IMAGE}" \
-    client read --host nowhere --group 1 --variation 0 --indexes 1
-declared_false broadcastClient && expect_exit 2 "--broadcast without the feature" "${IMAGE}" \
-    client operate --host nowhere --type g41v1 --index 0 --value 1 --mode direct-no-ack --broadcast
+    client read --host nowhere --group 1 --variation 2 --indexes 1
+if declared_false broadcastClient && jq -e '.features.directOperateNoAckClient' <<<"${caps}" >/dev/null 2>&1; then
+    expect_exit 2 "--broadcast without the feature" "${IMAGE}" \
+        client operate --host nowhere --type g41v1 --index 0 --value 1 --mode direct-no-ack --broadcast
+fi
 declared_false operateDelayClient && expect_exit 2 "--operate-delay-ms without the feature" "${IMAGE}" \
     client operate --host nowhere --type g41v1 --index 0 --value 1 --mode sbo --operate-delay-ms 10
 declared_false operateMismatchClient && expect_exit 2 "--operate-code without the feature" "${IMAGE}" \
@@ -230,7 +234,7 @@ if jq -e '.features.fileClient and .features.fileAppendClient == false' <<<"${ca
     expect_exit 2 "file-put --append without the feature" "${IMAGE}" client file-put --host nowhere --name /a --content 00 --append
 fi
 if jq -e '.clientOperations | index("manage")' <<<"${caps}" >/dev/null 2>&1 && declared_false activateConfigClient; then
-    expect_exit 2 "activate-config without the feature" "${IMAGE}" client manage --host nowhere --function activate-config --spec a
+    expect_exit 2 "activate-config without the feature" "${IMAGE}" client manage --host nowhere --function activate-config
 fi
 if jq -e '.features.secureAuthentication and .secureAuthentication.aggressiveMode != true' <<<"${caps}" >/dev/null 2>&1; then
     expect_exit 2 "--sa-aggressive without aggressive mode" "${IMAGE}" client operate --host nowhere --type g12v1 --index 0 \
@@ -290,8 +294,18 @@ then ok "connect failure: exit 3 and a result document"; else fail "connect fail
 # NaN. The master must print one valid result document with ok false and exit
 # 1: not exit 0 with no document, a NaN token or null for the value. It runs
 # in the pinned Python image of the tooling (versions.yaml), its source passed
-# on the command line, so nothing is mounted.
-if jq -e '.roles.client == true' <<<"${caps}" >/dev/null 2>&1; then
+# on the command line, so nothing is mounted. Adapters before v0.13.4 print
+# such a value in other ways (RELEASE.md, v0.13.4): an image of an earlier
+# release, as a re-qualification tests, is not tested here and says so.
+nan_tested=true
+adapter_version="$(jq -r '.adapterVersion' <<<"${caps}" 2>/dev/null)"
+if [[ "${adapter_version}" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]] \
+    && (( BASH_REMATCH[1] * 1000000 + BASH_REMATCH[2] * 1000 + BASH_REMATCH[3] < 13004 )); then
+    nan_tested=false
+    record skip "a NaN value: not tested, adapter ${adapter_version} is older than v0.13.4"
+    log "skip: a NaN value: not tested, adapter ${adapter_version} is older than v0.13.4"
+fi
+if [[ "${nan_tested}" == true ]] && jq -e '.roles.client == true' <<<"${caps}" >/dev/null 2>&1; then
     nan_image="${PYTHON_IMAGE:-${TOOLS_REGISTRY:-docker.io}/$(sed -nE 's|^  python: "([^"]+)".*$|\1|p' "${ROOT}/versions.yaml")}"
     nan_name="nan-${ADAPTER}-${RUN_ID}"
     docker run -d --name "${nan_name}" --network "${NETWORK}" --label "dnp3-interop.run=${RUN_ID}" \
@@ -299,7 +313,8 @@ if jq -e '.roles.client == true' <<<"${caps}" >/dev/null 2>&1; then
     if wait_for 30 docker exec "${nan_name}" python3 -c 'import socket; socket.create_connection(("127.0.0.1", 20000), 1).close()'; then
         doc=$(run_client "${ADAPTER}" integrity-poll --host "${nan_name}" --timeout-ms 5000); CLIENT_EXIT=$?
         if [[ "${CLIENT_EXIT}" == 1 ]] && [[ $(wc -l <<<"${doc}") -eq 1 ]] \
-            && jq -e '.ok == false and .error.code == "failed" and .connected == true' <<<"${doc}" >/dev/null 2>&1
+            && jq -e '.ok == false and .error.code == "failed" and .connected == true
+                and (.error.message | test("NaN or infinite"))' <<<"${doc}" >/dev/null 2>&1
         then ok "a NaN value: exit 1 and a failure document"; else fail "a NaN value: exit ${CLIENT_EXIT}, ${doc}"; fi
     else
         fail "the NaN outstation did not start"

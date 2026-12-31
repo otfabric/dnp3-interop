@@ -59,16 +59,26 @@ var (
 	stdout   io.Writer = os.Stdout
 )
 
-// emit prints one JSON document on a single line of stdout.
-func emit(doc object) {
+// emit prints one JSON document on a single line of stdout. It is false
+// when the document is no JSON (a NaN or an infinity), and prints nothing.
+func emit(doc object) bool {
 	line, err := marshal(doc)
 	if err != nil {
 		logf("cannot encode document: %v", err)
-		return
+		return false
 	}
 	stdoutMu.Lock()
 	defer stdoutMu.Unlock()
 	_, _ = stdout.Write(append(line, '\n'))
+	return true
+}
+
+// unencodable is the result document in place of one that is no JSON: the
+// operation failed (exit 1), never a success without a document.
+func unencodable(op string, connected bool, elapsedMs int64) object {
+	return object{{"schemaVersion", schemaVersion}, {"adapter", adapter}, {"operation", op}, {"ok", false},
+		{"error", object{{"code", "failed"}, {"message", "the result cannot be printed as JSON (a value is NaN or infinite)"}}},
+		{"connected", connected}, {"iin", nil}, {"objects", []any{}}, {"elapsedMs", elapsedMs}}
 }
 
 func logf(format string, a ...any) {

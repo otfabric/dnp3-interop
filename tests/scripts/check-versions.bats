@@ -174,3 +174,19 @@ change() {
     [ "$status" -eq 0 ]
     [[ "$output" == *"ok   independent client engines: 4"* ]]
 }
+
+@test "an implementation that is not an independent engine is not counted" {
+    change versions.yaml '/^  cbsigma:$/,/^  [a-z0-9]*:$/s/^    independent_engine: true$/    independent_engine: false/'
+    run "${COPY}/scripts/check-versions.sh"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"ok   independent server engines: 3"* ]]
+    [[ "$output" == *"ok   independent client engines: 4"* ]]
+}
+
+@test "a comment after an engine name is not part of it" {
+    change versions.yaml 's/^      client: "nfm-dnp3 (fxodell), import name dnp3py"$/      client: "dnp3py (craigpnnl)"   # same engine/'
+    run "${COPY}/scripts/check-versions.sh"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"ok   nfmdnp3 client engine: dnp3py (craigpnnl)"$'\n'* ]]
+    [[ "$output" == *"ok   independent client engines: 4"* ]]
+}

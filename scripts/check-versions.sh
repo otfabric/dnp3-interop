@@ -183,7 +183,7 @@ done
 # engine under engines:, and no engine is named for a role it does not have.
 # The independent engines are counted per role by these names, so two
 # packages of one engine count once (docs/COMPATIBILITY.md#independent-engines).
-# engine <name> <role>: the engine of that role, without quotes.
+# engine <name> <role>: the engine of that role, without quotes or a comment.
 engine() {
     awk -v n="$1" -v r="$2:" '
         /^[^ #]/ { inside = ($0 ~ /^implementations:/); next }
@@ -191,9 +191,15 @@ engine() {
         /^  [A-Za-z0-9_-]+:[[:space:]]*$/ { cur = $1; sub(/:$/, "", cur); eng = 0; next }
         cur != n { next }
         /^    [a-z0-9_]+:/ { eng = ($1 == "engines:"); next }
-        eng && /^      [a-z]+:/ && $1 == r { v = $0; sub(/^ *[a-z]+: */, "", v); gsub(/"/, "", v); print v; exit }' versions.yaml
+        eng && /^      [a-z]+:/ && $1 == r {
+            v = $0; sub(/^ *[a-z]+: */, "", v); sub(/[[:space:]]+#.*$/, "", v); gsub(/"/, "", v); print v; exit
+        }' versions.yaml
 }
-declare -A engines_of_role=()
+# Plain strings, one engine per line: no associative arrays, which macOS's
+# /bin/bash 3.2 does not have (CONTRIBUTING.md). Only implementations with
+# independent_engine: true are counted.
+server_engines=""
+client_engines=""
 while read -r name; do
     [[ "$(impl "${name}" status)" == implemented ]] || continue
     roles=" $(impl "${name}" roles | tr -d '[],') "
@@ -202,7 +208,9 @@ while read -r name; do
         if [[ "${roles}" == *" ${role} "* ]]; then
             if [[ -n "${e}" ]]; then
                 echo "ok   ${name} ${role} engine: ${e}"
-                engines_of_role[${role}]+="${e%%,*}"$'\n'
+                if [[ "$(impl "${name}" independent_engine)" == true ]]; then
+                    if [[ "${role}" == server ]]; then server_engines+="${e%%,*}"$'\n'; else client_engines+="${e%%,*}"$'\n'; fi
+                fi
             else
                 echo "FAIL ${name}: role ${role} names no engine under engines:"; status=1
             fi
@@ -211,9 +219,9 @@ while read -r name; do
         fi
     done
 done < <(impl_names)
-for role in server client; do
-    echo "ok   independent ${role} engines: $(printf '%s' "${engines_of_role[${role}]:-}" | sed '/^$/d' | sort -u | wc -l | tr -d ' ')"
-done
+count_engines() { printf '%s' "$1" | awk 'NF' | sort -u | wc -l | tr -d ' '; }
+echo "ok   independent server engines: $(count_engines "${server_engines}")"
+echo "ok   independent client engines: $(count_engines "${client_engines}")"
 
 # Tooling: the images and versions of the Makefile and scripts/qualify.sh
 mk() { sed -nE "/^$1 +[?:]?= /{s|^$1 +[?:]?= (.*)$|\1|p;q;}" Makefile; }
