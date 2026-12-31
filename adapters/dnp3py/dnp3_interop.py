@@ -180,8 +180,24 @@ def log(message):
 
 
 def emit(doc):
-    sys.stdout.write(json.dumps(doc, separators=(",", ":"), ensure_ascii=False) + "\n")
+    """Prints one JSON document on a line of stdout; False when it is no JSON (a NaN or an infinity)."""
+    try:
+        line = json.dumps(doc, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+    except ValueError as exc:
+        log(f"cannot encode document: {exc}")
+        return False
+    sys.stdout.write(line + "\n")
     sys.stdout.flush()
+    return True
+
+
+def unencodable(doc):
+    """The result document in place of one that is no JSON: the operation failed (exit 1)."""
+    return {
+        "schemaVersion": doc["schemaVersion"], "adapter": doc["adapter"], "operation": doc["operation"], "ok": False,
+        "error": {"code": "failed", "message": "the result cannot be printed as JSON (a value is NaN or infinite)"},
+        "connected": doc["connected"], "iin": None, "objects": [], "elapsedMs": doc["elapsedMs"],
+    }
 
 
 def format_time(dt):
@@ -1497,7 +1513,9 @@ def client_main(argv):
             doc["file"] = recorder.file
         doc["fileStatus"] = recorder.file_status
     doc["elapsedMs"] = int((time.monotonic() - started) * 1000)
-    emit(doc)
+    if not emit(doc):
+        emit(unencodable(doc))
+        return EXIT_FAILED
     if failure is None:
         return EXIT_OK
     return EXIT_CONNECT_FAILED if failure.code == "connect-failed" else EXIT_FAILED

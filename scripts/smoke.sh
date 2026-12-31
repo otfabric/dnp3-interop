@@ -180,6 +180,62 @@ for feature in udp serial; do
             --transport "${feature}"
     fi
 done
+# Every operation of the contract that the image does not list, and every
+# flag whose feature it declares false, is a usage error: never a fake success
+# and never a request on the wire (AGENTS.md, rule 3).
+for op in integrity-poll event-poll read operate operate-multi time-sync restart enable-unsolicited \
+        disable-unsolicited assign-class freeze monitor manage deadband-write file-get file-put file-ls \
+        file-info file-delete file-authenticate attribute-read attribute-write; do
+    jq -e --arg o "${op}" '.clientOperations | index($o)' <<<"${caps}" >/dev/null 2>&1 \
+        || expect_exit 2 "${op}, which the image does not list" "${IMAGE}" client "${op}" --host nowhere
+done
+declared_false() { jq -e --arg f "$1" '.features[$f] == false' <<<"${caps}" >/dev/null 2>&1; }
+declared_false directOperateNoAckClient && expect_exit 2 "--mode direct-no-ack without the feature" "${IMAGE}" \
+    client operate --host nowhere --type g41v1 --index 0 --value 1 --mode direct-no-ack
+declared_false freezeNoAckClient && expect_exit 2 "freeze --no-ack without the feature" "${IMAGE}" \
+    client freeze --host nowhere --no-ack
+declared_false freezeAtTimeClient && expect_exit 2 "freeze --at without the feature" "${IMAGE}" \
+    client freeze --host nowhere --at immediately
+declared_false analogFreezeClient && expect_exit 2 "freeze --group 30 without the feature" "${IMAGE}" \
+    client freeze --host nowhere --group 30
+declared_false readAllObjectsClient && expect_exit 2 "read of all objects without the feature" "${IMAGE}" \
+    client read --host nowhere --group 1 --variation 0
+declared_false indexReadClient && expect_exit 2 "read --indexes without the feature" "${IMAGE}" \
+    client read --host nowhere --group 1 --variation 0 --indexes 1
+declared_false broadcastClient && expect_exit 2 "--broadcast without the feature" "${IMAGE}" \
+    client operate --host nowhere --type g41v1 --index 0 --value 1 --mode direct-no-ack --broadcast
+declared_false operateDelayClient && expect_exit 2 "--operate-delay-ms without the feature" "${IMAGE}" \
+    client operate --host nowhere --type g41v1 --index 0 --value 1 --mode sbo --operate-delay-ms 10
+declared_false operateMismatchClient && expect_exit 2 "--operate-code without the feature" "${IMAGE}" \
+    client operate --host nowhere --type g12v1 --index 0 --code LATCH_ON --mode sbo --operate-code LATCH_OFF
+declared_false operateMismatchClient && expect_exit 2 "--operate-value without the feature" "${IMAGE}" \
+    client operate --host nowhere --type g41v1 --index 0 --value 1 --mode sbo --operate-value 2
+declared_false noConfirmClient && expect_exit 2 "--no-confirm without the feature" "${IMAGE}" \
+    client integrity-poll --host nowhere --no-confirm
+declared_false noUnsolicitedConfirmClient && expect_exit 2 "--no-unsolicited-confirm without the feature" "${IMAGE}" \
+    client monitor --host nowhere --no-unsolicited-confirm
+declared_false linkConfirmsClient && expect_exit 2 "--link-confirms without the feature" "${IMAGE}" \
+    client integrity-poll --host nowhere --link-confirms
+declared_false keepAliveClient && expect_exit 2 "--keep-alive-ms without the feature" "${IMAGE}" \
+    client integrity-poll --host nowhere --keep-alive-ms 1000
+declared_false tls && expect_exit 2 "--tls without the feature" "${IMAGE}" \
+    client integrity-poll --host nowhere --tls --tls-cert /a --tls-key /b --tls-ca /c
+declared_false dualEndpointClient && expect_exit 2 "--listen without the feature" "${IMAGE}" \
+    client integrity-poll --listen
+if jq -e '.features.dualEndpointClient and .features.dualEndpointClientTls == false' <<<"${caps}" >/dev/null 2>&1; then
+    expect_exit 2 "--listen --tls without the feature" "${IMAGE}" \
+        client integrity-poll --listen --tls --tls-cert /a --tls-key /b --tls-ca /c
+fi
+if jq -e '.features.fileClient and .features.fileAppendClient == false' <<<"${caps}" >/dev/null 2>&1; then
+    expect_exit 2 "file-put --append without the feature" "${IMAGE}" client file-put --host nowhere --name /a --content 00 --append
+fi
+if jq -e '.clientOperations | index("manage")' <<<"${caps}" >/dev/null 2>&1 && declared_false activateConfigClient; then
+    expect_exit 2 "activate-config without the feature" "${IMAGE}" client manage --host nowhere --function activate-config --spec a
+fi
+if jq -e '.features.secureAuthentication and .secureAuthentication.aggressiveMode != true' <<<"${caps}" >/dev/null 2>&1; then
+    expect_exit 2 "--sa-aggressive without aggressive mode" "${IMAGE}" client operate --host nowhere --type g12v1 --index 0 \
+        --code LATCH_ON --sa-update-key 000102030405060708090a0b0c0d0e0f --sa-aggressive
+fi
 for fixture in files extended attributes controls events; do
     if diff -q <(docker run --rm "${IMAGE}" print-fixture "${fixture}" 2>/dev/null) "${ROOT}/fixtures/${fixture}/fixture.json" >/dev/null
     then ok "print-fixture ${fixture}"; else fail "print-fixture ${fixture} differs from fixtures/${fixture}/fixture.json"; fi
